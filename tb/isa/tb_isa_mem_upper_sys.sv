@@ -2,6 +2,8 @@
 // tb_isa_mem_upper_sys.sv - 5 loads + 3 stores + 2 upper-imm (LUI/AUIPC) +
 // FENCE (no-op) + ECALL (halt, usado aqui como terminador em vez de EBREAK
 // para cobrir os dois membros de "sistema/sincronizacao" que interrompem).
+// Inclui leitura de CONSTANTE da IMEM por load (Tabela 14 do Block Guide:
+// a IMEM tambem guarda valores constantes lidos pela CPU).
 // =============================================================================
 `include "rv32_defs.vh"
 `include "rv32_encode.vh"
@@ -12,6 +14,8 @@ module tb_isa_mem_upper_sys;
     int errors = 0;
     integer i;
     logic [31:0] auipc_expected;
+    localparam [11:0] IMEM_CONST_OFF = 12'h190;      // palavra 100 da IMEM (0x00400190)
+    localparam [31:0] IMEM_CONST     = 32'hCAFE_0A0B;
 
     soc_top #(.IMEM_DEPTH_WORDS(256), .DMEM_DEPTH_WORDS(64)) dut (
         .clk_i(clk), .rst_i(rst)
@@ -48,6 +52,11 @@ module tb_isa_mem_upper_sys;
         prog[i] = enc_u(`OPC_AUIPC, 5'd16, 20'h1);                               i=i+1; // AUIPC
         auipc_expected = pc_of + 32'h0000_1000;
 
+        // ---- Constante lida da IMEM (Tabela 14 do guia) ---------------------------
+        prog[i] = enc_u(`OPC_LUI, 5'd3, 20'h00400);                              i=i+1; // x3=0x00400000
+        prog[i] = enc_i(`OPC_LOAD, `F3_LW,  5'd17, 5'd3, IMEM_CONST_OFF);        i=i+1; // LW  da IMEM
+        prog[i] = enc_i(`OPC_LOAD, `F3_LBU, 5'd18, 5'd3, IMEM_CONST_OFF + 12'd1); i=i+1; // LBU byte 1
+
         // ---- FENCE (no-op) ------------------------------------------------------
         prog[i] = enc_i(`OPC_FENCE, `F3_SYS, 5'd0, 5'd0, 12'd0);                 i=i+1;
 
@@ -55,6 +64,7 @@ module tb_isa_mem_upper_sys;
         prog[i] = enc_i(`OPC_SYSTEM, `F3_SYS, 5'd0, 5'd0, `IMM12_ECALL);         i=i+1;
 
         for (int k = 0; k < i; k = k + 1) dut.u_imem.mem[k] = prog[k];
+        dut.u_imem.mem[IMEM_CONST_OFF >> 2] = IMEM_CONST;
 
         rst = 1; repeat (2) @(negedge clk); rst = 0;
 
@@ -68,7 +78,9 @@ module tb_isa_mem_upper_sys;
         `CHECK_EQ("SB->LBU", dut.u_core.u_regfile.regs[14], 32'h0000_0078);
         `CHECK_EQ("LUI",     dut.u_core.u_regfile.regs[15], 32'hABCD_E000);
         `CHECK_EQ("AUIPC",   dut.u_core.u_regfile.regs[16], auipc_expected);
+        `CHECK_EQ("LW de constante na IMEM",  dut.u_core.u_regfile.regs[17], IMEM_CONST);
+        `CHECK_EQ("LBU de constante na IMEM", dut.u_core.u_regfile.regs[18], 32'h0000_000A);
 
-        `TB_FINISH("tb_isa_mem_upper_sys (5 load+3 store+2 upper+FENCE+ECALL)");
+        `TB_FINISH("tb_isa_mem_upper_sys (5 load+3 store+2 upper+FENCE+ECALL+load da IMEM)");
     end
 endmodule

@@ -5,7 +5,10 @@
 // dedicado - ver banner de control_unit.sv). Nenhuma logica de decisao mora
 // aqui: apenas fiacao + registradores (regra da secao 5 do Plano Mestre).
 //
-// Interface de memoria externa conforme secao 3.2 do Plano Mestre.
+// Interface com o decodificador de enderecos: nomes da secao 4.4 / Figura 4
+// do Block Guide (address_o, we_o, oe_o, bw_o) e barramentos de dados
+// data_o (escrita) / data_i (leitura). Acessos de dados passam pela LSU
+// (Figura 3); a busca de instrucao usa o PC diretamente.
 // =============================================================================
 `include "rv32_defs.vh"
 
@@ -13,12 +16,12 @@ module rv32_core (
     input  logic         clk_i,
     input  logic          rst_i,
 
-    output logic [31:0]  mem_addr_o,
-    output logic [31:0]  mem_wdata_o,
-    input  logic [31:0]  mem_rdata_i,
-    output logic          mem_oe_o,
-    output logic          mem_we_o,
-    output logic [3:0]   mem_bw_o,
+    output logic [31:0]  address_o,
+    output logic [31:0]  data_o,
+    input  logic [31:0]  data_i,
+    output logic          oe_o,
+    output logic          we_o,
+    output logic [3:0]   bw_o,
 
     // Diagnostico / evidencia (nao faz parte do contrato fisico obrigatorio)
     output logic [31:0]  pc_dbg_o,
@@ -34,13 +37,13 @@ module rv32_core (
     // ---- Fios de controle (control_unit) -----------------------------------
     logic [3:0] state;
     logic       pc_we, pc_sel_target, ir_we;
-    logic [3:0] alu_sel;
+    logic [3:0] alu_sel, mult_sel, crc_sel;
     logic       alu_a_sel_pc, alu_b_sel_imm;
     logic [2:0] imm_type;
     logic       reg_we;
     logic [1:0] rd_sel;
     logic       rd_sel_pc4;
-    logic       mem_oe, mem_we, mem_addr_sel_alu, is_store;
+    logic       mem_oe, mem_we, mem_addr_sel_alu;
 
     // ---- Campos do IR --------------------------------------------------------
     wire [4:0] rs1_addr = ir_reg[19:15];
@@ -58,10 +61,9 @@ module rv32_core (
     logic [31:0] mult_result;
     logic [31:0] crc_result;
     logic         crc_blocked;
-    logic [31:0] lsu_wdata;
-    logic [3:0]  lsu_bw;
+    logic [31:0] lsu_mem_data, lsu_mem_address;
+    logic [3:0]  lsu_byte_write;
     logic [31:0] lsu_load_data;
-    logic         lsu_misaligned;
     logic [31:0] pc_plus4, pc_target, rd_wdata;
 
     // ---- control_unit ------------------------------------------------------
@@ -75,6 +77,8 @@ module rv32_core (
         .pc_sel_target_o   (pc_sel_target),
         .ir_we_o           (ir_we),
         .alu_sel_o         (alu_sel),
+        .mult_sel_o        (mult_sel),
+        .crc_sel_o         (crc_sel),
         .alu_a_sel_pc_o    (alu_a_sel_pc),
         .alu_b_sel_imm_o   (alu_b_sel_imm),
         .imm_type_o        (imm_type),
@@ -84,7 +88,6 @@ module rv32_core (
         .mem_oe_o          (mem_oe),
         .mem_we_o          (mem_we),
         .mem_addr_sel_alu_o(mem_addr_sel_alu),
-        .is_store_o        (is_store),
         .halt_o            (halt_o),
         .illegal_o         (illegal_o)
     );
@@ -133,7 +136,7 @@ module rv32_core (
     mult_unit u_mult (
         .a_i       (rs1_rdata),
         .b_i       (rs2_rdata),
-        .funct3_i  (funct3),
+        .mult_sel_i(mult_sel),
         .result_o  (mult_result)
     );
 
@@ -141,22 +144,21 @@ module rv32_core (
     crc_unit u_crc (
         .rs1_i         (rs1_rdata),
         .rs2_i         (rs2_rdata),
-        .funct3_i      (funct3),
+        .crc_sel_i     (crc_sel),
         .result_o      (crc_result),
         .crc_blocked_o (crc_blocked)
     );
 
-    // ---- LSU --------------------------------------------------------------------
+    // ---- LSU (Figura 3): entre o datapath e a memoria ----------------------------
     lsu u_lsu (
-        .addr_lsb_i    (alu_out_reg[1:0]),
-        .funct3_i      (funct3),
-        .is_store_i    (is_store),
-        .store_data_i  (rs2_rdata),
-        .mem_rdata_i   (mem_rdata_i),
-        .mem_wdata_o   (lsu_wdata),
-        .bw_o          (lsu_bw),
-        .load_data_o   (lsu_load_data),
-        .misaligned_o  (lsu_misaligned)
+        .core_data_o    (rs2_rdata),
+        .core_address_o (alu_out_reg),
+        .op_size_o      (funct3),
+        .core_data_i    (lsu_load_data),
+        .mem_data_i     (lsu_mem_data),
+        .mem_address_i  (lsu_mem_address),
+        .byte_write_i   (lsu_byte_write),
+        .mem_data_o     (data_i)
     );
 
     // ---- PC: write centralizado no control_unit (risco R-07) --------------------
@@ -171,7 +173,7 @@ module rv32_core (
     // ---- IR: captura em FETCH ---------------------------------------------------
     always_ff @(posedge clk_i) begin
         if (rst_i) ir_reg <= 32'h0000_0013; // NOP
-        else if (ir_we) ir_reg <= mem_rdata_i;
+        else if (ir_we) ir_reg <= data_i;
     end
 
     // ---- Registradores de resultado (free-running, estilo ALUOut classico) ------
@@ -207,12 +209,13 @@ module rv32_core (
         endcase
     end
 
-    // ---- Barramento de memoria externo --------------------------------------------
-    assign mem_addr_o  = mem_addr_sel_alu ? alu_out_reg : pc_reg;
-    assign mem_wdata_o = lsu_wdata;
-    assign mem_oe_o    = mem_oe;
-    assign mem_we_o    = mem_we;
-    assign mem_bw_o    = lsu_bw;
+    // ---- Barramento para o decodificador de enderecos ------------------------------
+    // busca de instrucao: endereco = PC; acesso a dados: endereco vindo da LSU
+    assign address_o = mem_addr_sel_alu ? lsu_mem_address : pc_reg;
+    assign data_o    = lsu_mem_data;
+    assign oe_o      = mem_oe;
+    assign we_o      = mem_we;
+    assign bw_o      = mem_we ? lsu_byte_write : 4'b0000;
 
     // ---- Diagnostico --------------------------------------------------------------
     assign pc_dbg_o    = pc_reg;
@@ -226,10 +229,10 @@ module rv32_core (
         if (!rst_i) begin
             assert (u_regfile.rs1_addr_i != 5'd0 || rs1_rdata == 32'd0)
                 else $error("[INVARIANT] x0 != 0 em rs1_rdata");
-            assert (!(mem_we_o && mem_oe_o))
-                else $error("[INVARIANT] mem_we_o e mem_oe_o simultaneos");
-            assert (!(lsu_bw != 4'b0000) || is_store)
-                else $error("[INVARIANT] bw != 0 fora de store");
+            assert (!(we_o && oe_o))
+                else $error("[INVARIANT] we_o e oe_o simultaneos");
+            assert (!we_o || (bw_o != 4'b0000))
+                else $error("[INVARIANT] escrita sem byte write");
         end
     end
 `endif

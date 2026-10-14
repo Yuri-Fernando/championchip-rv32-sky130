@@ -3,14 +3,13 @@
 // DESIGN_NAME=chip_top, ver openlane/config/config.json).
 //
 // *** STATUS: BLOCKED-PINOUT ***  (ver SPEC_GAPS.md item SG-03)
-// O guia oficial menciona 12 pinos (8 GPIO, 2 serial, clock e reset) mas NAO
-// detalha o comportamento dos perifericos (mapeamento de endereco, protocolo
-// serial, direcao/mux dos GPIO). Por regra do Plano Mestre (P4 spec-first /
-// R10), esses perifericos NAO sao inventados aqui. Este top expoe apenas
-// clk_i/rst_i (contrato minimo e inequivoco) e instancia o SoC funcional;
-// os 8 pinos GPIO e 2 pinos seriais ficam reservados (tie-off) ate que o
-// template/pinout oficial da organizacao seja confirmado - trocar por I/O
-// real e a ULTIMA etapa antes do fechamento fisico definitivo.
+// Pinos com os nomes da Figura 1 do Block Guide (12 pinos): clk_i, rst_i,
+// rx_i, tx_o e pins_io[7:0]. O guia NAO detalha o comportamento dos
+// perifericos (enderecos MMIO, protocolo serial, direcao dos GPIO). Por regra
+// do Plano Mestre (P4 spec-first / R10), esse comportamento NAO e inventado:
+// o top instancia o SoC funcional e deixa rx_i/tx_o/pins_io com tie-off
+// seguro ate a definicao oficial - ligar a I/O real e a ULTIMA etapa antes
+// do fechamento fisico definitivo.
 //
 // rst_i: polaridade assumida ativo-alto (padrao SKY130/OpenLane); CONFIRMAR
 // contra o template oficial antes do freeze fisico (ver secao 3.3 do plano).
@@ -26,9 +25,9 @@ module chip_top #(
     // Reservados - BLOCKED-PINOUT (ver banner acima); nao conectados a logica
     // funcional ate confirmacao oficial. Mantidos na interface para que o
     // nome/posicao dos pinos ja exista quando o comportamento for definido.
-    inout  wire [7:0] gpio_io,
-    output logic        uart_tx_o,
-    input  logic         uart_rx_i
+    input  logic        rx_i,
+    output logic        tx_o,
+    inout  wire  [7:0]  pins_io
 );
 
     logic [31:0] pc_dbg, halt_dbg_bit;
@@ -48,9 +47,9 @@ module chip_top #(
         .illegal_o   (illegal)
     );
 
-    // GPIO/UART: tie-off seguro ate definicao oficial (nao sintetiza logica
-    // "inventada"; evita pinos flutuantes no fechamento fisico).
-    assign gpio_io   = 8'bz;
-    assign uart_tx_o = 1'b0;
+    // pins_io / tx_o: tie-off seguro ate definicao oficial (nao sintetiza
+    // logica "inventada"; evita pinos flutuantes no fechamento fisico).
+    assign pins_io = 8'bz;
+    assign tx_o    = 1'b0;
 
 endmodule

@@ -3,40 +3,36 @@
 //
 // *** STATUS: BLOCKED-XICRC ***  (ver SPEC_GAPS.md item SG-01 e DECISIONS.md)
 //
-// O guia oficial da Fase 2 define opcode/funct3/funct7 de CRCB/CRCH/CRCW mas
-// NAO fecha a semantica matematica: falta polinomio, valor de init, reflexao
-// de entrada/saida (refin/refout), xorout e a interpretacao exata de rs1/rs2
-// (qual e o estado do CRC e qual e o dado de entrada). Por regra do Plano
-// Mestre (secao 1, "Ponto critico de especificacao" e regra 12 do protocolo
-// de execucao), essa lacuna NAO deve ser preenchida por suposicao.
+// O que o Block Guide DEFINE e esta implementado aqui:
+//   - CRC-16 calculado dentro do nucleo, sem latencia (combinacional);
+//   - tres blocos, cada um com uma parte das entradas (8, 16 ou 32 bits), e
+//     um multiplexador que escolhe o resultado pelo sinal de selecao da
+//     unidade de controle (Tabela 11: 0 = CRCB, 1 = CRCH, 2 = CRCW);
+//   - rd = CRCx(rs1, rs2)[15:0] (resultado de 16 bits, estendido com zeros).
 //
-// Esta unidade implementa um motor de CRC bit-serial GENERICO e
-// PARAMETRIZADO (largura, polinomio, init, refin/refout, xorout), estrutural
-// e sintetizavel, para que a integracao final baste trocar os parametros
-// quando o firmware/testbench/material oficial da competicao revelar o
-// comportamento correto. Ate la:
-//   - Os resultados NAO devem ser tratados como corretos.
-//   - crc_blocked_o fica permanentemente em 1'b1 (grep-avel por scripts).
-//   - Nenhum teste de regressao pode depender do valor numerico produzido
-//     aqui sem um vetor golden oficial (ver TEST_MATRIX.csv, linhas 45-47).
+// O que o guia NAO define (lacuna SG-01, nao preenchida por suposicao):
+// polinomio, valor inicial, reflexao de entrada/saida, XOR final e qual
+// operando e o estado do CRC e qual e o dado. Os parametros abaixo sao
+// PLACEHOLDERS, trocaveis sem mudar a estrutura. Ate o material oficial:
+//   - os valores numericos NAO devem ser tratados como corretos;
+//   - crc_blocked_o fica permanentemente em 1'b1;
+//   - nenhum teste depende do valor numerico (TEST_MATRIX.csv, linhas 45-47).
 //
-// Convencao assumida (NAO CONFIRMADA): rs1_i = estado atual do CRC,
+// Convencao assumida (NAO CONFIRMADA): rs1_i[15:0] = estado atual do CRC,
 // rs2_i = dado de entrada (byte/half/word nos bits menos significativos,
 // little-endian), resultado = novo estado do CRC.
 // =============================================================================
 `include "rv32_defs.vh"
 
 module crc_unit #(
-    parameter CRC_WIDTH   = 32,
-    parameter [31:0] POLY = 32'h04C11DB7, // placeholder (CRC-32/MPEG-2 raw poly) - NAO OFICIAL
-    parameter [31:0] INIT = 32'hFFFFFFFF, // placeholder - NAO OFICIAL
-    parameter        REFIN  = 1'b0,       // placeholder - NAO OFICIAL
-    parameter        REFOUT = 1'b0,       // placeholder - NAO OFICIAL
-    parameter [31:0] XOROUT = 32'h00000000 // placeholder - NAO OFICIAL
+    parameter [15:0] POLY   = 16'h1021, // placeholder (CRC-16/CCITT) - NAO OFICIAL
+    parameter        REFIN  = 1'b0,     // placeholder - NAO OFICIAL
+    parameter        REFOUT = 1'b0,     // placeholder - NAO OFICIAL
+    parameter [15:0] XOROUT = 16'h0000  // placeholder - NAO OFICIAL
 ) (
     input  logic [31:0] rs1_i,      // estado do CRC (assumido)
     input  logic [31:0] rs2_i,      // dado de entrada (assumido)
-    input  logic [2:0]  funct3_i,   // F3_CRCB/F3_CRCH/F3_CRCW
+    input  logic [3:0]  crc_sel_i,  // `CRC_CRCB / `CRC_CRCH / `CRC_CRCW (Tabela 11)
     output logic [31:0] result_o,
     output logic         crc_blocked_o
 );
@@ -50,39 +46,45 @@ module crc_unit #(
         end
     endfunction
 
-    function automatic [31:0] bitrev32(input [31:0] din);
+    function automatic [15:0] bitrev16(input [15:0] din);
         integer k;
         begin
-            for (k = 0; k < 32; k = k + 1) bitrev32[k] = din[31-k];
+            for (k = 0; k < 16; k = k + 1) bitrev16[k] = din[15-k];
         end
     endfunction
 
-    function automatic [31:0] crc_update(input [31:0] crc_in, input [31:0] data_in, input integer nbytes);
-        reg [31:0] crc;
+    // CRC-16 bit-serial (MSB primeiro) sobre nbytes do dado
+    function automatic [15:0] crc16_update(input [15:0] crc_in, input [31:0] data_in, input integer nbytes);
+        reg [15:0] crc;
         reg [7:0]  byte_in;
         integer i, b;
         begin
             crc = crc_in;
             for (b = 0; b < nbytes; b = b + 1) begin
                 byte_in = REFIN ? bitrev8(data_in[b*8 +: 8]) : data_in[b*8 +: 8];
-                crc = crc ^ ({24'd0, byte_in} << (CRC_WIDTH - 8));
+                crc = crc ^ {byte_in, 8'h00};
                 for (i = 0; i < 8; i = i + 1) begin
-                    if (crc[CRC_WIDTH-1])
-                        crc = (crc << 1) ^ POLY;
-                    else
-                        crc = crc << 1;
+                    if (crc[15]) crc = (crc << 1) ^ POLY;
+                    else         crc = crc << 1;
                 end
             end
-            crc_update = (REFOUT ? bitrev32(crc) : crc) ^ XOROUT;
+            crc16_update = (REFOUT ? bitrev16(crc) : crc) ^ XOROUT;
         end
     endfunction
 
+    // ---- Tres blocos: entrada de 8, 16 e 32 bits -----------------------------
+    logic [15:0] crc_b, crc_h, crc_w;
+    assign crc_b = crc16_update(rs1_i[15:0], {24'd0, rs2_i[7:0]},  1);
+    assign crc_h = crc16_update(rs1_i[15:0], {16'd0, rs2_i[15:0]}, 2);
+    assign crc_w = crc16_update(rs1_i[15:0], rs2_i,                4);
+
+    // ---- Multiplexador de saida (Tabela 11) ------------------------------------
     always_comb begin
-        case (funct3_i)
-            `F3_CRCB: result_o = crc_update(rs1_i, rs2_i, 1);
-            `F3_CRCH: result_o = crc_update(rs1_i, rs2_i, 2);
-            `F3_CRCW: result_o = crc_update(rs1_i, rs2_i, 4);
-            default:  result_o = rs1_i;
+        case (crc_sel_i)
+            `CRC_CRCB: result_o = {16'd0, crc_b};
+            `CRC_CRCH: result_o = {16'd0, crc_h};
+            `CRC_CRCW: result_o = {16'd0, crc_w};
+            default:   result_o = 32'd0;
         endcase
     end
 

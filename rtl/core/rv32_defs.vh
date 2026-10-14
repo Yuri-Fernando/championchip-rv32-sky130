@@ -74,18 +74,29 @@
 `define IMM12_ECALL  12'h000
 `define IMM12_EBREAK 12'h001
 
-// ---- ALU op select (interno, nao normativo do guia) ------------------------
-`define ALU_ADD    4'd0
-`define ALU_SUB    4'd1
-`define ALU_SLL    4'd2
-`define ALU_SLT    4'd3
-`define ALU_SLTU   4'd4
-`define ALU_XOR    4'd5
-`define ALU_SRL    4'd6
-`define ALU_SRA    4'd7
-`define ALU_OR     4'd8
-`define ALU_AND    4'd9
-`define ALU_PASSB  4'd10 // LUI: resultado = operando B (imediato)
+// ---- ALU op select: valores da Tabela 9 do Block Guide ----------------------
+`define ALU_PASSB  4'h0 // PASS_B: Q = B (LUI)
+`define ALU_ADD    4'h1
+`define ALU_SUB    4'h2
+`define ALU_AND    4'h3
+`define ALU_OR     4'h4
+`define ALU_XOR    4'h5
+`define ALU_SLL    4'h6 // Q = A << B[4:0]
+`define ALU_SRL    4'h7 // shift logico
+`define ALU_SRA    4'h8 // shift aritmetico
+`define ALU_SLT    4'h9
+`define ALU_SLTU   4'hA
+
+// ---- MULT select: valores da Tabela 10 (iguais ao funct3 da Zmmul) ---------
+`define MULT_MUL     4'h0
+`define MULT_MULH    4'h1
+`define MULT_MULHSU  4'h2
+`define MULT_MULHU   4'h3
+
+// ---- CRC select: valores da Tabela 11 (iguais ao funct3 da Xicrc) ----------
+`define CRC_CRCB   4'h0
+`define CRC_CRCH   4'h1
+`define CRC_CRCW   4'h2
 
 // ---- Tipos de imediato -------------------------------------------------------
 `define IMM_I  3'd0

@@ -35,6 +35,10 @@ module control_unit (
     output logic          alu_a_sel_pc_o,  // 1 = operando A = PC
     output logic          alu_b_sel_imm_o, // 1 = operando B = imediato ; 0 = rs2
 
+    // Multiplicador e CRC: sinais de selecao (Tabelas 10 e 11 do Block Guide)
+    output logic [3:0]   mult_sel_o,
+    output logic [3:0]   crc_sel_o,
+
     // Imediato
     output logic [2:0]   imm_type_o,
 
@@ -47,7 +51,6 @@ module control_unit (
     output logic          mem_oe_o,
     output logic          mem_we_o,
     output logic          mem_addr_sel_alu_o, // 1 = endereco = ALUOut ; 0 = endereco = PC
-    output logic          is_store_o,
 
     // Diagnostico (nao sintetiza trap real)
     output logic          halt_o,
@@ -106,7 +109,10 @@ module control_unit (
     assign is_ecall      = is_system && (instr_i[31:20] == `IMM12_ECALL) && (funct3 == `F3_SYS);
     assign is_ebreak     = is_system && (instr_i[31:20] == `IMM12_EBREAK) && (funct3 == `F3_SYS);
 
-    assign is_store_o = is_store;
+    // Selecao do multiplicador e do CRC: os valores das Tabelas 10 e 11 coincidem
+    // com o funct3 de cada extensao (MUL=0 .. MULHU=3; CRCB=0 .. CRCW=2).
+    assign mult_sel_o = {1'b0, funct3};
+    assign crc_sel_o  = {1'b0, funct3};
 
     assign illegal_o = !(is_alu_reg || is_zmmul || is_xicrc || is_alu_imm || is_load ||
                           is_store || is_branch || is_jal || is_jalr || is_lui ||
@@ -236,7 +242,13 @@ module control_unit (
 
     // ---- Memoria de dados / endereco ---------------------------------------
     always_comb begin
-        mem_oe_o           = (state == S_FETCH) || (state == S_MEM_READ);
+        // oe fica ativo durante toda a leitura (MEM_READ, MEM_WAIT e WB_MEM): a
+        // DMEM sincrona registra o dado na borda de MEM_READ e so rele a mesma
+        // palavra; a IMEM e combinacional e so entrega dado com oe ativo, entao
+        // um load de constante da IMEM (Tabela 14 do guia) precisa do oe ate o
+        // WB_MEM. Bug encontrado pelo teste de load da IMEM e corrigido aqui.
+        mem_oe_o           = (state == S_FETCH) || (state == S_MEM_READ) ||
+                             (state == S_MEM_WAIT) || (state == S_WB_MEM);
         mem_we_o            = (state == S_MEM_WRITE);
         mem_addr_sel_alu_o = (state != S_FETCH);
     end

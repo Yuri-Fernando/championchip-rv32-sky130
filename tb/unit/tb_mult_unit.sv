@@ -10,7 +10,8 @@ module tb_mult_unit;
     logic [2:0]  f3;
     int errors = 0;
 
-    mult_unit dut (.a_i(a), .b_i(b), .funct3_i(f3), .result_o(result));
+    // seletor de 4 bits (Tabela 10): MUL=0 MULH=1 MULHSU=2 MULHU=3, iguais ao funct3
+    mult_unit dut (.a_i(a), .b_i(b), .mult_sel_i({1'b0, f3}), .result_o(result));
 
     task automatic run(input string desc, input [31:0] va, input [31:0] vb, input [2:0] vf3, input [31:0] exp);
         begin
@@ -39,6 +40,12 @@ module tb_mult_unit;
         // MULHU: high32 unsigned*unsigned
         run("MULHU max*max", 32'hFFFFFFFF, 32'hFFFFFFFF, `F3_MULHU, 32'hFFFF_FFFE);
         run("MULHU 0*max",   32'd0, 32'hFFFFFFFF, `F3_MULHU, 32'd0);
+
+        // Codigos de selecao exigidos pela Tabela 10 do Block Guide
+        `CHECK_EQ("Tabela 10: MUL = 4'h0",    `MULT_MUL,    4'h0);
+        `CHECK_EQ("Tabela 10: MULH = 4'h1",   `MULT_MULH,   4'h1);
+        `CHECK_EQ("Tabela 10: MULHSU = 4'h2", `MULT_MULHSU, 4'h2);
+        `CHECK_EQ("Tabela 10: MULHU = 4'h3",  `MULT_MULHU,  4'h3);
 
         `TB_FINISH("tb_mult_unit");
     end

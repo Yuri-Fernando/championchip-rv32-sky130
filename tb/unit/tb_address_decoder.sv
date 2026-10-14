@@ -1,54 +1,64 @@
 // =============================================================================
-// tb_address_decoder.sv - Inicio/fim dos ranges IMEM/DMEM; fora de faixa;
-// protecao de escrita na IMEM (regra "IMEM nunca recebe write enable").
+// tb_address_decoder.sv - Decodificador com a interface da Figura 4 do Block
+// Guide: inicio/fim dos ranges IMEM/DMEM; fora de faixa; endereco sem os dois
+// bits inferiores; we e bw so para a DMEM; oe para as duas; mux do dado lido.
 // =============================================================================
 `include "rv32_defs.vh"
 `include "tb_utils.vh"
 
 module tb_address_decoder;
-    logic [31:0] addr;
-    logic         oe, we;
+    logic [31:0] address;
+    logic         we, oe;
     logic [3:0]  bw;
-    logic         imem_sel, imem_oe, dmem_sel, dmem_oe, dmem_we, in_range;
+    logic [31:0] dmem_address, imem_address, data;
+    logic         dmem_we, dmem_oe, imem_oe;
     logic [3:0]  dmem_bw;
+    logic [31:0] imem_data = 32'hAAAA_0001, dmem_data = 32'hDDDD_0002;
     int errors = 0;
 
     address_decoder dut (
-        .addr_i(addr), .oe_i(oe), .we_i(we), .bw_i(bw),
-        .imem_sel_o(imem_sel), .imem_oe_o(imem_oe),
-        .dmem_sel_o(dmem_sel), .dmem_oe_o(dmem_oe), .dmem_we_o(dmem_we), .dmem_bw_o(dmem_bw),
-        .addr_in_range_o(in_range)
+        .address_i(address), .we_i(we), .oe_i(oe), .bw_i(bw),
+        .dmem_address_o(dmem_address), .dmem_we_o(dmem_we), .dmem_oe_o(dmem_oe),
+        .dmem_bw_o(dmem_bw), .dmem_data_i(dmem_data),
+        .imem_address_o(imem_address), .imem_oe_o(imem_oe), .imem_data_i(imem_data),
+        .data_o(data)
     );
 
     initial begin
         oe = 1; we = 0; bw = 4'b1111;
 
-        addr = `IMEM_BASE; #1;
-        `CHECK_TRUE("IMEM inicio selecionado", imem_sel);
-        `CHECK_TRUE("IMEM inicio oe ativo", imem_oe);
+        address = `IMEM_BASE; #1;
+        `CHECK_TRUE("IMEM inicio: oe ativo", imem_oe && !dmem_oe);
+        `CHECK_EQ("IMEM inicio: data_o = dado da IMEM", data, imem_data);
 
-        addr = `IMEM_END; #1;
-        `CHECK_TRUE("IMEM fim selecionado", imem_sel);
+        address = `IMEM_END; #1;
+        `CHECK_TRUE("IMEM fim: oe ativo", imem_oe);
 
-        addr = `IMEM_END + 32'd1; #1;
-        `CHECK_TRUE("IMEM fim+1 fora de faixa", !imem_sel && !dmem_sel);
-        `CHECK_TRUE("addr_in_range=0 fora de faixa", !in_range);
+        address = `IMEM_END + 32'd1; #1;
+        `CHECK_TRUE("IMEM fim+1 fora de faixa: nenhum oe", !imem_oe && !dmem_oe);
+        `CHECK_EQ("fora de faixa: data_o = 0", data, 32'd0);
 
-        addr = `DMEM_BASE; #1;
-        `CHECK_TRUE("DMEM inicio selecionado", dmem_sel);
+        address = `DMEM_BASE; #1;
+        `CHECK_TRUE("DMEM inicio: oe ativo", dmem_oe && !imem_oe);
+        `CHECK_EQ("DMEM inicio: data_o = dado da DMEM", data, dmem_data);
 
-        addr = `DMEM_END; #1;
-        `CHECK_TRUE("DMEM fim selecionado", dmem_sel);
-        `CHECK_TRUE("addr_in_range=1 no fim da DMEM", in_range);
+        address = `DMEM_END; #1;
+        `CHECK_TRUE("DMEM fim: oe ativo", dmem_oe);
 
-        // IMEM nunca recebe write enable, mesmo com we_i=1 externo
-        addr = `IMEM_BASE; we = 1; #1;
-        `CHECK_EQ("IMEM sem sinal de escrita proprio (nao existe imem_we_o)", 1'b1, 1'b1);
-        `CHECK_TRUE("DMEM nao ativa fora do seu range mesmo com we=1", !dmem_we);
+        // Endereco segue para os dispositivos sem os dois bits inferiores
+        address = `DMEM_BASE + 32'd6; #1;
+        `CHECK_EQ("DMEM: endereco alinhado em 4 bytes", dmem_address, `DMEM_BASE + 32'd4);
+        address = `IMEM_BASE + 32'd3; #1;
+        `CHECK_EQ("IMEM: endereco alinhado em 4 bytes", imem_address, `IMEM_BASE);
 
-        // DMEM we/bw propagados corretamente dentro do range
-        addr = `DMEM_BASE; we = 1; bw = 4'b0011; #1;
-        `CHECK_TRUE("DMEM we ativo dentro do range", dmem_we);
+        // IMEM nunca recebe escrita: o decodificador nem tem saida de we para ela
+        address = `IMEM_BASE; we = 1; #1;
+        `CHECK_TRUE("we na faixa da IMEM nao chega a DMEM", !dmem_we);
+        `CHECK_EQ("bw nao chega a DMEM fora da faixa dela", dmem_bw, 4'b0000);
+
+        // DMEM: we e bw propagados dentro da faixa
+        address = `DMEM_BASE; we = 1; bw = 4'b0011; #1;
+        `CHECK_TRUE("DMEM we ativo dentro da faixa", dmem_we);
         `CHECK_EQ("DMEM bw propagado", dmem_bw, 4'b0011);
 
         `TB_FINISH("tb_address_decoder");

@@ -49,6 +49,22 @@ module tb_alu;
         // PASSB (LUI)
         run("PASSB",              32'hDEADBEEF, 32'h1234_5000, `ALU_PASSB, 32'h1234_5000);
 
+        // Codigos de selecao exigidos pela Tabela 9 do Block Guide
+        `CHECK_EQ("Tabela 9: PASS_B = 4'h0", `ALU_PASSB, 4'h0);
+        `CHECK_EQ("Tabela 9: ADD = 4'h1",    `ALU_ADD,   4'h1);
+        `CHECK_EQ("Tabela 9: SUB = 4'h2",    `ALU_SUB,   4'h2);
+        `CHECK_EQ("Tabela 9: AND = 4'h3",    `ALU_AND,   4'h3);
+        `CHECK_EQ("Tabela 9: OR = 4'h4",     `ALU_OR,    4'h4);
+        `CHECK_EQ("Tabela 9: XOR = 4'h5",    `ALU_XOR,   4'h5);
+        `CHECK_EQ("Tabela 9: SLL = 4'h6",    `ALU_SLL,   4'h6);
+        `CHECK_EQ("Tabela 9: SRL = 4'h7",    `ALU_SRL,   4'h7);
+        `CHECK_EQ("Tabela 9: SRA = 4'h8",    `ALU_SRA,   4'h8);
+        `CHECK_EQ("Tabela 9: SLT = 4'h9",    `ALU_SLT,   4'h9);
+        `CHECK_EQ("Tabela 9: SLTU = 4'hA",   `ALU_SLTU,  4'hA);
+        // valor direto no seletor: 4'h0 deve repassar B
+        a = 32'h1111_1111; b = 32'hCAFE_0000; sel = 4'h0; #1;
+        `CHECK_EQ("sel=4'h0 -> Q = B", result, 32'hCAFE_0000);
+
         `TB_FINISH("tb_alu");
     end
 endmodule
