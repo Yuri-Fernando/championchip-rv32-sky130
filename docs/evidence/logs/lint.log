@@ -24,13 +24,13 @@
                                                 : ... note: In instance 'chip_top'
    35 |     logic         halt, illegal;
       |                         ^~~~~~~
-%Warning-UNUSEDSIGNAL: rtl/core/rv32_core.sv:59:19: Signal is not used: 'alu_zero'
+%Warning-UNUSEDSIGNAL: rtl/core/rv32_core.sv:60:19: Signal is not used: 'alu_zero'
                                                   : ... note: In instance 'chip_top.u_soc.u_core'
-   59 |     logic         alu_zero;
+   60 |     logic         alu_zero;
       |                   ^~~~~~~~
-%Warning-UNUSEDSIGNAL: rtl/core/rv32_core.sv:63:19: Signal is not used: 'crc_blocked'
+%Warning-UNUSEDSIGNAL: rtl/core/rv32_core.sv:64:19: Signal is not used: 'crc_blocked'
                                                   : ... note: In instance 'chip_top.u_soc.u_core'
-   63 |     logic         crc_blocked;
+   64 |     logic         crc_blocked;
       |                   ^~~~~~~~~~~
 %Warning-UNUSEDSIGNAL: rtl/core/control_unit.sv:21:26: Bits of signal are not used: 'instr_i'[19:15]
                                                      : ... note: In instance 'chip_top.u_soc.u_core.u_ctrl'

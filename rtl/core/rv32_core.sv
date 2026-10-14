@@ -33,6 +33,7 @@ module rv32_core (
     // ---- Registradores de estagio ------------------------------------------
     logic [31:0] pc_reg, ir_reg;
     logic [31:0] alu_out_reg, mult_out_reg, crc_out_reg, link_reg;
+    logic [31:0] mult_a_reg, mult_b_reg; // operandos registrados do multiplicador
 
     // ---- Fios de controle (control_unit) -----------------------------------
     logic [3:0] state;
@@ -133,9 +134,13 @@ module rv32_core (
     );
 
     // ---- Multiplicador Zmmul ---------------------------------------------------
+    // Operandos registrados (mult_a_reg/mult_b_reg, capturados no fim do DECODE):
+    // tira a leitura do banco de registradores do caminho critico, que era
+    // leitura de operando + multiplicacao 32x32 no mesmo ciclo (ADR-019). A FSM
+    // e o numero de ciclos nao mudam: EX_MUL so multiplica.
     mult_unit u_mult (
-        .a_i       (rs1_rdata),
-        .b_i       (rs2_rdata),
+        .a_i       (mult_a_reg),
+        .b_i       (mult_b_reg),
         .mult_sel_i(mult_sel),
         .result_o  (mult_result)
     );
@@ -189,11 +194,15 @@ module rv32_core (
             mult_out_reg <= 32'd0;
             crc_out_reg  <= 32'd0;
             link_reg     <= 32'd0;
+            mult_a_reg   <= 32'd0;
+            mult_b_reg   <= 32'd0;
         end else begin
             alu_out_reg  <= alu_result;
             mult_out_reg <= mult_result;
             crc_out_reg  <= crc_result;
             link_reg     <= pc_plus4;
+            mult_a_reg   <= rs1_rdata;
+            mult_b_reg   <= rs2_rdata;
         end
     end
 
