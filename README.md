@@ -97,11 +97,14 @@ preenchida por suposição.
 - Projetar um núcleo RISC-V multicycle **simples, modular e verificável**,
   priorizando área e risco baixos em vez de desempenho (sem pipeline, cache ou
   forwarding);
-- Fechar **40/40 instruções RV32I** e **4/4 Zmmul** com evidência reproduzível;
-- Provar a cadeia completa de firmware: **GCC RISC-V → ELF → hex → execução no processador**;
+- Fechar **47/47 instruções** (RV32I 40 · Zmmul 4 · Xicrc 3) com evidência reproduzível;
+- Identificar a variante do CRC do Xicrc **pelo vetor oficial**, sem suposição (CRC-16/CCITT-FALSE, `0x1E82`);
+- Provar a cadeia completa de firmware: **GCC RISC-V → ELF → hex → execução no processador**, e
+  rodar o **firmware oficial da Fase 2** até o laço de PASS (`x4 = 0`);
 - Levar o núcleo ao **GDSII** com sign-off limpo (DRC, LVS, timing em todos os corners);
 - Demonstrar que a **netlist pós-layout** se comporta igual ao modelo de referência;
-- Medir a **força da própria verificação** (teste de mutação), não apenas contar testes verdes.
+- Medir a **força da própria verificação** (teste de mutação), não apenas contar testes verdes;
+- Reproduzir o projeto na **plataforma ChipInventor** (um bloco por módulo) e validar lá o firmware oficial.
 
 ---
 
@@ -179,14 +182,59 @@ endereço, alvo de desvio e AUIPC.
 | `imm_gen.sv` | imediatos I/S/B/U/J com sign-extend | `tb_imm_gen` |
 | `branch_cmp.sv` | 6 condições de desvio (signed e unsigned) | `tb_branch_cmp` |
 | `mult_unit.sv` | MUL / MULH / MULHSU / MULHU (produto de 64 bits) | `tb_mult_unit` |
-| `crc_unit.sv` | CRCB / CRCH / CRCW — CRC-16/CCITT do firmware oficial: 3 blocos (8/16/32 bits) e mux | `tb_crc_unit` |
+| `crc_unit.sv` | CRCB / CRCH / CRCW — CRC-16/CCITT-FALSE (poly `0x1021`, MSB primeiro): 3 blocos (8/16/32 bits) e mux | `tb_crc_unit` |
 | `lsu.sv` | load/store byte/half/word, sign/zero-extend, byte-write | `tb_lsu` |
 | `control_unit.sv` | decode + FSM de 16 estados | `tb_isa_*` |
 | `rv32_core.sv` | integração do datapath e registradores de estágio | `tb_isa_*`, `tb_random` |
 | `address_decoder.sv` · `imem.sv` · `dmem.sv` | memórias e roteamento | `tb_address_decoder` |
 | `soc_top.sv` · `chip_top.sv` | top funcional de simulação e top físico | firmware, gate-level |
 
-Detalhes: [`docs/architecture/overview.md`](docs/architecture/overview.md).
+Detalhes: [`docs/architecture/overview.md`](docs/architecture/overview.md) e a
+figura do [datapath](docs/architecture/datapath.svg).
+
+### ISA implementada
+
+| Grupo | Instruções | Qtd. | Caminho na FSM | Ciclos |
+|---|---|---|---|---|
+| Aritméticas/lógicas (R e I) | ADD SUB SLL SLT SLTU XOR SRL SRA OR AND · ADDI SLTI SLTIU XORI ORI ANDI SLLI SRLI SRAI | 19 | EX_ALU → WB_ALU | 4 |
+| Upper immediate | LUI · AUIPC | 2 | EX_ALU → WB_ALU | 4 |
+| Desvios | BEQ BNE BLT BGE BLTU BGEU | 6 | EX_BRANCH | 3 |
+| Saltos | JAL · JALR | 2 | EX_JUMP → WB_ALU | 4 |
+| Loads | LB LH LW LBU LHU | 5 | MEM_ADDR → MEM_READ → MEM_WAIT → WB_MEM | 6 |
+| Stores | SB SH SW | 3 | MEM_ADDR → MEM_WRITE | 4 |
+| Sistema | FENCE · ECALL · EBREAK | 3 | SYSTEM | 3 |
+| **Zmmul** | MUL MULH MULHSU MULHU | 4 | EX_MUL → WB_MUL | 4 |
+| **Xicrc** | CRCB CRCH CRCW | 3 | EX_CRC → WB_CRC | 4 |
+
+**Xicrc:** `rd = CRC(rs1 = dado, rs2[15:0] = estado)`, processando 1, 2 ou 4
+bytes do mais significativo para o menos. A variante foi decidida pelo vetor
+do firmware oficial, comparando as candidatas sobre a mesma entrada:
+
+| Variante | Resultado | Bate com o oficial? |
+|---|---|---|
+| **CRC-16/CCITT-FALSE** (poly `0x1021`, init `FFFF`, sem reflexão, xorout 0) | **`0x1E82`** | ✅ |
+| XMODEM · KERMIT · X-25 · GENIBUS | `2FBC` · `53F6` · `D085` · `E17D` | ❌ |
+| AUG-CCITT · ARC · MODBUS · CRC-32 truncado | `CE85` · `D610` · `DD50` · `2D55` | ❌ |
+
+Decisão registrada em [ADR-020](docs/governance/DECISIONS.md).
+
+### Blocos na plataforma ChipInventor
+
+Cada módulo do `rtl/` virou um bloco independente na plataforma, com o próprio
+testbench. Os arquivos são gerados por `tools/build_chipinventor_single.py`
+(fora do git, porque a IMEM traz o firmware oficial embutido).
+
+<p align="center">
+  <a href="docs/evidence/chipinventor/blocos/01_alu.png"><img src="docs/evidence/chipinventor/blocos/01_alu.png" width="24%" alt="Bloco alu"></a>
+  <a href="docs/evidence/chipinventor/blocos/04_mult_unit.png"><img src="docs/evidence/chipinventor/blocos/04_mult_unit.png" width="24%" alt="Bloco mult_unit"></a>
+  <a href="docs/evidence/chipinventor/blocos/05_crc_unit.png"><img src="docs/evidence/chipinventor/blocos/05_crc_unit.png" width="24%" alt="Bloco crc_unit"></a>
+  <a href="docs/evidence/chipinventor/blocos/07_regfile.png"><img src="docs/evidence/chipinventor/blocos/07_regfile.png" width="24%" alt="Bloco regfile"></a>
+  <a href="docs/evidence/chipinventor/blocos/11_control_unit.png"><img src="docs/evidence/chipinventor/blocos/11_control_unit.png" width="24%" alt="Bloco control_unit"></a>
+  <a href="docs/evidence/chipinventor/blocos/12_rv32_core.png"><img src="docs/evidence/chipinventor/blocos/12_rv32_core.png" width="24%" alt="Bloco rv32_core"></a>
+  <a href="docs/evidence/chipinventor/blocos/13_soc_top.png"><img src="docs/evidence/chipinventor/blocos/13_soc_top.png" width="24%" alt="Bloco soc_top"></a>
+  <a href="docs/evidence/chipinventor/blocos/14_top_fpga.png"><img src="docs/evidence/chipinventor/blocos/14_top_fpga.png" width="24%" alt="Bloco top_fpga"></a>
+  <br><sub>8 dos 14 blocos: alu, mult_unit, crc_unit, regfile, control_unit, rv32_core, soc_top e top_fpga. Os outros (imm_gen, branch_cmp, lsu, imem, dmem, address_decoder) estão em <a href="docs/evidence/chipinventor/blocos/"><code>blocos/</code></a>.</sub>
+</p>
 
 ---
 
@@ -239,8 +287,10 @@ A verificação foi construída em camadas, cada uma cobrindo um tipo diferente 
 | Camada | O que prova | Resultado |
 |---|---|---|
 | Testes unitários | cada bloco isolado | 8/8 |
-| Testes por instrução | as 44 instruções no SoC, com scoreboard no banco de registradores | 4/4 suítes |
+| Testes por instrução | as 47 instruções no SoC, com scoreboard no banco de registradores | 4/4 suítes |
 | Firmware real | `riscv64-unknown-elf-gcc -march=rv32im` → grava `0x600DC0DE` e executa EBREAK | PASS |
+| **Firmware oficial da Fase 2** | 250 instruções, CRC incluso, confere a DMEM e escreve `x4 = 0` | PASS em `0x004003EC` (967 ciclos) · com o CRC antigo cai em `_error` |
+| **ChipInventor** | o mesmo firmware na Advanced Simulation da plataforma (iverilog) | PASS, `x4 = 0` |
 | **Diferencial randomizado** | programas aleatórios no RTL e num **modelo de referência** em Python | 20 × 200 instruções idênticos |
 | **Teste de mutação** | 13 bugs realistas injetados no RTL, um por vez | **13/13 detectados** |
 | **Gate-level** | a netlist pós-layout roda firmware autoral, firmware oficial + 10 programas aleatórios | equivalente ao modelo |
@@ -267,6 +317,8 @@ flowchart TB
     e4 --> e5["Fluxo físico<br/>OpenLane 2 · SKY130 · 40 ns"]
     e5 --> e6["Verificação avançada"]
     e6 --> e7["Otimização física (30 ns)"]
+    e7 --> e8["Firmware oficial · Xicrc CCITT-FALSE<br/>rodada fase2"]
+    e8 --> e9["Plataforma ChipInventor<br/>14 blocos · Advanced Simulation"]
 ```
 
 | Etapa | Detalhe |
@@ -275,6 +327,8 @@ flowchart TB
 | Fluxo físico | baseline de 40 ns |
 | Verificação avançada | modelo de referência · randomizado · mutação · gate-level |
 | Otimização física | 30 ns · correção de slew/cap · SDC de sign-off completo |
+| Fase 2 | CRC fechado pelo vetor oficial, operandos do multiplicador registrados, GDSII refeito |
+| ChipInventor | um bloco por módulo, testbench autocontido, firmware oficial PASS |
 
 **Achados reais durante o desenvolvimento (não plantados):**
 
@@ -330,6 +384,14 @@ flowchart TB
    não roda no Python do Windows (`signal.SIGKILL`) e o modo `--dockerized`
    exige que os caminhos valham para o daemon em containers aninhados. Cada
    solução está registrada como ADR (007, 009–012).
+9. **A Advanced Simulation do ChipInventor não enxerga os outros blocos** — o
+   iverilog da plataforma compila só o bloco aberto, então um testbench que
+   instancia `rv32_core` ou `soc_top` falha por módulo inexistente. A saída foi
+   um **testbench autocontido**: o gerador copia para dentro do testbench todos
+   os módulos de que ele depende, renomeados com prefixo `tb_` para não colidir
+   com o bloco. Assim o firmware oficial rodou na plataforma. No canvas, os
+   caminhos de retorno de dados (memórias → núcleo) não se ligaram entre blocos;
+   o sistema completo com retorno fica no bloco `soc_top`.
 
 ---
 
@@ -337,7 +399,9 @@ flowchart TB
 
 **Linguagens:** SystemVerilog · Python · Bash · Assembly RISC-V
 
-**Simulação e verificação:** Icarus Verilog 12 · Verilator 5 · modelo de referência próprio (ISS) · GTKWave
+**Simulação e verificação:** Icarus Verilog 12 · Verilator 5 · Questa · modelo de referência próprio (ISS) · GTKWave
+
+**Plataforma:** ChipInventor (blocos, canvas e Advanced Simulation)
 
 **Síntese e implementação física:** OpenLane 2.3 · Yosys · OpenROAD · Magic · KLayout · Netgen
 
@@ -347,7 +411,7 @@ flowchart TB
 
 **Infraestrutura:** Docker · GitHub Actions (CI) · Make
 
-**Análise e visualização:** Jupyter · pandas · matplotlib · dashboard HTML próprio
+**Análise e visualização:** Jupyter · pandas · matplotlib · gdstk (vistas 3D do GDSII) · yowasp-yosys · dashboard HTML próprio
 
 ---
 
@@ -381,6 +445,33 @@ flowchart TB
 - **fase2** = RTL da Fase 2 (CRC oficial, ADR-020) com os operandos do multiplicador registrados no fim do DECODE: o caminho crítico deixou de somar leitura do banco e multiplicação no mesmo ciclo. Retomada do roteamento global com `GRT_ADJUSTMENT` 0,25 para eliminar uma violação de área mínima de Metal3 da primeira tentativa (ADR-022);
 - **Fmax estimada** = 1000 / (período − folga no pior corner); é uma estimativa, não uma rodada fechada nessa frequência;
 - O que resta na `fase2` fica nos corners lentos (`ss`, 100 °C, 1,60 V): 105 pinos acima da meta de 0,75 ns (pior 1,03 ns), 6 de capacitância (excesso máximo 0,045 pF) e 15 de antena (pior razão 3,06 em met3). Na v1.1 eram 263, 74 e 24. Ver KI-10 e KI-11.
+
+**Síntese por módulo** (Yosys, células genéricas antes do mapeamento — [`yosys_stat.txt`](docs/evidence/synthesis/yosys_stat.txt))
+
+| Módulo | Células | Fatia |
+|---|---|---|
+| `mult_unit` | 14.537 | 65,6 % |
+| `regfile` | 4.584 | 20,7 % |
+| `alu` | 1.307 | 5,9 % |
+| `rv32_core` (registradores de estágio e muxes do datapath) | 963 | 4,3 % |
+| `lsu` · `branch_cmp` · `control_unit` | 231 · 185 · 174 | 2,7 % |
+| `crc_unit` (com `crc16_byte`) · `imm_gen` | 86 · 80 | 0,7 % |
+| **Total** | **22.147** | |
+
+O multiplicador combinacional 32×32 domina a área; o CRC inteiro custa 0,4 %. Depois do fluxo físico, a netlist `fase2` tem 25.535 células lógicas
+SKY130 e 1.278 flip-flops (mais 8.967 tap cells e 1.497 diodos).
+
+**Desempenho do firmware oficial** (RTL, contagem do testbench)
+
+| Métrica | Valor |
+|---|---|
+| Instruções executadas | 250 |
+| Ciclos até o laço de PASS | 967 |
+| CPI médio | 3,87 |
+| Tempo a 33,3 MHz | ≈ 29 µs |
+
+O CPI fica abaixo de 4 porque os desvios levam 3 ciclos; os loads (6 ciclos)
+puxam para cima.
 
 **Varredura — onde está o limite** (mesma configuração da final, um parâmetro por vez)
 
@@ -601,6 +692,16 @@ make gls-sdf          # gate-level com atrasos reais (SDF) em 3 corners + contro
 make dashboard        # gera dashboard/index.html a partir dos resultados
 ```
 
+Ferramentas auxiliares em Python (fora do container, com `gdstk`, `numpy`,
+`matplotlib` e `yowasp-yosys` instalados):
+
+```bash
+python tools/fetch_official_firmware.py      # baixa o firmware oficial (commit fixo) para firmware/official/
+python tools/render_gds_3d.py                # vistas 3D do GDSII da rodada fase2
+python tools/synth_stats.py                  # síntese por módulo (Yosys) + gráfico; --sem-yosys reaproveita a saída
+python tools/build_chipinventor_single.py    # um arquivo por bloco para a plataforma ChipInventor (fora do git)
+```
+
 | Ambiente | Como funciona |
 |---|---|
 | **Linux / macOS** | o projeto é montado direto no container |
@@ -686,7 +787,18 @@ pacote de entrega da competição.
 
 ---
 
-## ⚠️ Lacunas do guia oficial
+## ⚠️ Limitações
+
+**Não verificado nesta revisão / fora do escopo**
+
+- O SoC completo (núcleo + macro de memória + pinagem) não foi fechado fisicamente: o GDSII é do `rv32_core`, porque a macro e a pinagem não foram fornecidas (SG-02, SG-03);
+- Nos corners lentos (`ss`, 100 °C, 1,60 V) restam 105 pinos acima da meta de slew de 0,75 ns, 6 de capacitância e 15 de antena — todos abaixo do limite da biblioteca, mas registrados em [KNOWN_ISSUES](docs/governance/KNOWN_ISSUES.md) (KI-10, KI-11);
+- A simulação com SDF anota atrasos, mas o Icarus 12 não verifica setup/hold dinâmicos; essa parte fica com a STA;
+- Potência e Fmax são estimativas do OpenROAD, não medições de silício;
+- No canvas do ChipInventor os caminhos de retorno entre blocos não se ligaram; a validação do sistema na plataforma foi feita pelo bloco `soc_top` e pelo testbench autocontido;
+- O firmware oficial é confidencial e não está no repositório: os testes que o usam precisam de `tools/fetch_official_firmware.py`.
+
+**Lacunas do guia oficial**
 
 | | Lacuna | Tratamento |
 |---|---|---|
