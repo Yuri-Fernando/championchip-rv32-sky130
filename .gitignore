@@ -1,3 +1,8 @@
+# Firmware oficial da Fase 2: marcado como confidencial pelo dono; baixado por
+# tools/fetch_official_firmware.py, nunca versionado aqui
+firmware/official/*
+!firmware/official/README.md
+
 # Build/simulacao
 firmware/build/*
 !firmware/build/.gitkeep
@@ -37,3 +42,24 @@ dist/
 
 # Dashboard: saída gerada por `make dashboard` (tools/build_dashboard.py)
 dashboard/
+
+# ChipInventor / FPGA: pacotes gerados por tools/build_chipinventor_*.py e
+# tools/build_fpga_project.py. Trazem o firmware oficial (confidencial)
+# embutido na IMEM, por isso não são versionados. Os prints da plataforma
+# ficam em docs/evidence/chipinventor/.
+/chipinventor/
+
+# Relatório da submissão e material de entrega: entregues à organização,
+# fora do repositório público
+docs/submission/
+
+# Material solto que não é código: áudios, vídeos, PDFs e prints na raiz
+*.ogg
+*.mp3
+*.m4a
+*.mp4
+/*.pdf
+/*.png
+/*.jpg
+/Imagens bloco/
+*.zip

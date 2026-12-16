@@ -59,5 +59,5 @@ a leitura só fica disponível um ciclo depois do `oe`.
 ## Ver também
 
 - [`../../README.md`](../../README.md) — visão geral e status
-- [`../submission/RELATORIO.md`](../submission/RELATORIO.md) — relatório técnico completo
+- [`datapath.svg`](datapath.svg) — datapath e unidade de controle (o relatório técnico em PDF foi entregue à organização e não é versionado)
 - [`../../notebooks/`](../../notebooks/) — notebooks executáveis (pipeline completo e por etapa)

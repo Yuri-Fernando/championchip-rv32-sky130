@@ -1,0 +1,14 @@
+// Derived from the pinData supplied by the user on 2026-10-20.
+// Keep the board's existing device/package configuration.
+// Original clk pin -> processor clock input.
+IO_LOC "clk_i" IOT27A;
+
+// Original s0 pin -> active-high synchronous reset (1=reset, 0=run).
+IO_LOC "rst_i" IOL45B;
+IO_PORT "rst_i" PULL_MODE=DOWN;
+
+// Original led0..led3 pins -> status bus.
+IO_LOC "led_o[0]" IOT54A;
+IO_LOC "led_o[1]" IOT48B;
+IO_LOC "led_o[2]" IOT48A;
+IO_LOC "led_o[3]" IOT52A;

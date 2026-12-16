@@ -214,3 +214,41 @@ BLOCKED-XICRC — ver SPEC_GAPS.md SG-01.
 - Dependem da organização: CRC (SG-01), memória e pinagem (SG-02/03),
   firmware oficial (SG-05). Técnicos (v2): multiplicador em dois ciclos,
   reparo após antena (KI-10/11), timing checks na simulação (KI-12), tapeout.
+
+## [v1.2-fase2] — 28/10/2026
+
+### Adicionado
+- Firmware oficial da Fase 2 (`CCX_Brasil_Edition_Firmware_Stage_2`, commit
+  `edc7d59`): baixado por `tools/fetch_official_firmware.py`, fora do git
+  (confidencial); `tb/firmware/tb_firmware_official.sv` exige o laço de PASS
+  (`0x004003EC`) e `x4 = 0`.
+- Xicrc fechado como CRC-16/CCITT-FALSE (`rs1` = dado, `rs2[15:0]` = estado,
+  MSB primeiro), a única variante que reproduz o vetor oficial `0x1E82`
+  (SG-01, ADR-020). 47/47 instruções.
+- Operandos do multiplicador registrados: o caminho crítico deixa de somar a
+  leitura do banco à multiplicação 32×32.
+- Rodada física `fase2` (`config_fase2.json`, ADR-022): DRC 0, LVS 0, XOR 0,
+  setup +3,18 ns a 30 ns; GLS e GLS com SDF do firmware oficial PASS.
+- Regressão também em Questa (`scripts/core/regression_questa.sh`).
+
+## [v1.3-chipinventor] — 16/12/2026
+
+### Adicionado
+- Blocos da plataforma ChipInventor gerados do `rtl/`: um módulo por bloco
+  (`tools/build_chipinventor_single.py`) e testbenches autocontidos para a
+  Advanced Simulation. Os 14 blocos foram criados na plataforma e o firmware
+  oficial passou (`PC final = 004003ec`, `x4 = 0`). Prints em
+  `docs/evidence/chipinventor/`. Os arquivos gerados ficam fora do git porque
+  trazem o firmware oficial embutido.
+- `tools/render_gds_3d.py`: vistas 3D do GDSII final (camadas empilhadas do
+  chip inteiro e uma região de 22 × 22 µm extrudada).
+- `tools/synth_stats.py`: síntese lógica com Yosys (células por módulo) e
+  contagem das células SKY130 da netlist final.
+- `docs/architecture/datapath.svg`: datapath e unidade de controle em uma figura.
+- Relatório técnico da Fase 2 (15 páginas, ordem do guia), entregue à
+  organização e fora do repositório.
+
+### Alterado
+- Raiz organizada: material de apoio, áudios, guia e pacotes antigos fora do
+  repositório; `.gitignore` cobre `chipinventor/`, `docs/submission/` e mídia.
+

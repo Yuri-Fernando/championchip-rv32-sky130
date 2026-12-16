@@ -1,0 +1,266 @@
+
+11. Printing statistics.
+
+=== rv32_core ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      421 wires
+     1265 wire bits
+       58 public wires
+      902 public wire bits
+       12 ports
+      142 port bits
+      781 cells
+        2   $_ANDNOT_
+      164   $_AND_
+      126   $_MUX_
+      130   $_NAND_
+       35   $_NOR_
+        4   $_NOT_
+       34   $_ORNOT_
+        1   $_OR_
+       60   $_SDFFE_PP0P_
+        4   $_SDFFE_PP1P_
+      192   $_SDFF_PP0_
+        1   $_XNOR_
+       28   $_XOR_
+        8 submodules
+        1   alu
+        1   branch_cmp
+        1   control_unit
+        1   crc_unit
+        1   imm_gen
+        1   lsu
+        1   mult_unit
+        1   regfile
+
+=== control_unit ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      176 wires
+      243 wire bits
+       27 public wires
+       94 public wire bits
+       22 ports
+       68 port bits
+      174 cells
+       17   $_ANDNOT_
+       56   $_AND_
+       48   $_NAND_
+       20   $_NOR_
+        3   $_NOT_
+       12   $_ORNOT_
+       14   $_OR_
+        4   $_SDFF_PP0_
+
+=== lsu ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      180 wires
+      372 wire bits
+        9 public wires
+      201 public wire bits
+        8 ports
+      199 port bits
+      231 cells
+        9   $_ANDNOT_
+       35   $_AND_
+       11   $_MUX_
+      125   $_NAND_
+        5   $_NOR_
+        1   $_NOT_
+       17   $_ORNOT_
+       28   $_OR_
+
+=== crc_unit ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       83 wires
+      299 wire bits
+       13 public wires
+      229 public wire bits
+        5 ports
+      101 port bits
+       86 cells
+        3   $_ANDNOT_
+       18   $_AND_
+       64   $_NAND_
+        1   $_NOR_
+        7 submodules
+        7   crc16_byte
+
+=== crc16_byte ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       15 wires
+       66 wire bits
+        5 public wires
+       56 public wire bits
+        3 ports
+       40 port bits
+       26 cells
+        2   $_NOT_
+       18   $_XNOR_
+        6   $_XOR_
+
+=== mult_unit ===
+
+        +----------Local Count, excluding submodules.
+        | 
+    14513 wires
+    14865 wire bits
+        8 public wires
+      360 public wire bits
+        4 ports
+      100 port bits
+    14537 cells
+       99   $_ANDNOT_
+     1602   $_AND_
+       26   $_MUX_
+     7395   $_NAND_
+       18   $_NOR_
+        6   $_NOT_
+      207   $_ORNOT_
+      168   $_OR_
+     1380   $_XNOR_
+     3636   $_XOR_
+
+=== branch_cmp ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      188 wires
+      252 wire bits
+        4 public wires
+       68 public wire bits
+        4 ports
+       68 port bits
+      185 cells
+        9   $_ANDNOT_
+       53   $_AND_
+       51   $_NAND_
+        5   $_NOR_
+       54   $_ORNOT_
+        5   $_OR_
+        8   $_XNOR_
+
+=== imm_gen ===
+
+        +----------Local Count, excluding submodules.
+        | 
+       51 wires
+      115 wire bits
+        3 public wires
+       67 public wire bits
+        3 ports
+       67 port bits
+       80 cells
+        5   $_ANDNOT_
+       11   $_AND_
+        3   $_MUX_
+       55   $_NAND_
+        2   $_NOR_
+        2   $_ORNOT_
+        2   $_OR_
+
+=== alu ===
+
+        +----------Local Count, excluding submodules.
+        | 
+     1280 wires
+     1380 wire bits
+        6 public wires
+      106 public wire bits
+        5 ports
+      101 port bits
+     1307 cells
+       16   $_ANDNOT_
+      309   $_AND_
+      257   $_MUX_
+      477   $_NAND_
+        5   $_NOR_
+        5   $_NOT_
+       59   $_ORNOT_
+      142   $_OR_
+       21   $_XNOR_
+       16   $_XOR_
+
+=== regfile ===
+
+        +----------Local Count, excluding submodules.
+        | 
+     3537 wires
+     4665 wire bits
+       41 public wires
+     1138 public wire bits
+        9 ports
+      114 port bits
+     4584 cells
+       76   $_ANDNOT_
+      685   $_AND_
+       32   $_DFFE_PP_
+     1280   $_MUX_
+      707   $_NAND_
+      205   $_NOR_
+        5   $_NOT_
+      320   $_ORNOT_
+      282   $_OR_
+      992   $_SDFFCE_PN0P_
+
+=== design hierarchy ===
+
+        +----------Count including submodules.
+        | 
+    22147 rv32_core
+     1307 alu
+      185 branch_cmp
+      174 control_unit
+       86 crc_unit
+       26   crc16_byte
+       80 imm_gen
+      231 lsu
+    14537 mult_unit
+     4584 regfile
+
+        +----------Count including submodules.
+        | 
+    20534 wires
+    23918 wire bits
+      204 public wires
+     3557 public wire bits
+       93 ports
+     1240 port bits
+        - memories
+        - memory bits
+        - processes
+    22147 cells
+      236   $_ANDNOT_
+     2933   $_AND_
+       32   $_DFFE_PP_
+     1703   $_MUX_
+     9052   $_NAND_
+      296   $_NOR_
+       38   $_NOT_
+      705   $_ORNOT_
+      642   $_OR_
+      992   $_SDFFCE_PN0P_
+       60   $_SDFFE_PP0P_
+        4   $_SDFFE_PP1P_
+      196   $_SDFF_PP0_
+     1536   $_XNOR_
+     3722   $_XOR_
+        8 submodules
+        1   alu
+        1   branch_cmp
+        1   control_unit
+        1   crc_unit
+        1   imm_gen
+        1   lsu
+        1   mult_unit
+        1   regfile
+

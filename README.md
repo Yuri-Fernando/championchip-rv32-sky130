@@ -3,24 +3,38 @@
 ### SystemVerilog · RISC-V (RV32I + Zmmul + Xicrc) · Icarus Verilog · Verilator · Yosys · OpenLane 2 · SkyWater SKY130 · Python · Docker · GitHub Actions
 
 [![verificacao-rtl](https://github.com/Yuri-Fernando/championchip-rv32-sky130/actions/workflows/ci.yml/badge.svg)](https://github.com/Yuri-Fernando/championchip-rv32-sky130/actions/workflows/ci.yml)
-![ISA](https://img.shields.io/badge/ISA-44%2F47-2a78d6)
+![ISA](https://img.shields.io/badge/ISA-47%2F47%20(RTL)-2a78d6)
 ![mutation score](https://img.shields.io/badge/mutation%20score-13%2F13-0a8a0a)
 ![DRC LVS](https://img.shields.io/badge/DRC%20%C2%B7%20LVS-0%20%C2%B7%200-0a8a0a)
 ![clock](https://img.shields.io/badge/clock-33,3%20MHz-c8742a)
 ![gate-level SDF](https://img.shields.io/badge/gate--level%20SDF-3%20corners%20PASS-0a8a0a)
-![versão](https://img.shields.io/badge/vers%C3%A3o-v1.1-4a5563)
+![ChipInventor](https://img.shields.io/badge/ChipInventor-firmware%20PASS-0a8a0a)
+![versão](https://img.shields.io/badge/vers%C3%A3o-v1.3-4a5563)
 ![PDK](https://img.shields.io/badge/PDK-SKY130%20130nm-4a5563)
 ![license](https://img.shields.io/badge/license-MIT-4a5563)
 
 ## Status
 
-🟢 **Concluído no escopo da Fase 2 — v1.1 (etapa final)** — núcleo verificado,
-fechado fisicamente (GDSII com DRC 0 e LVS 0, timing fechado com restrições de
-sign-off) e validado em simulação gate-level, inclusive com os **atrasos reais
-do layout (SDF)** nos corners extremos. Três instruções (extensão Xicrc)
-aguardam parâmetros que o guia oficial não publicou.
+🟡 **Entrega técnica da Fase 2 concluída — v1.3** — o **firmware oficial
+de validação** (publicado em 28/10/2026) executa até o laço de PASS (`x4 = 0`)
+em RTL, na **plataforma ChipInventor** (Advanced Simulation), na netlist
+gate-level e na netlist com os atrasos reais do layout (SDF) nos corners lento,
+rápido e típico. O Xicrc usa CRC-16/CCITT-FALSE, a única variante que reproduz
+o vetor oficial: **47/47 instruções**. GDSII com DRC 0, LVS 0, timing fechado
+com restrições de sign-off e folga de +3,18 ns a 30 ns
+([ADR-022](docs/governance/DECISIONS.md)), agora também com vistas 3D. O
+relatório técnico foi entregue à organização; falta o vídeo.
 
 📊 **[Dashboard interativo com todos os resultados](https://yuri-fernando.github.io/championchip-rv32-sky130/)**
+
+**ChipInventor:** os 14 módulos foram criados como blocos na plataforma e o
+firmware oficial passou na Advanced Simulation (prints em
+[`docs/evidence/chipinventor/`](docs/evidence/chipinventor/)). Os arquivos dos
+blocos são gerados do `rtl/` por `tools/build_chipinventor_blocks.py` e
+`tools/build_chipinventor_single.py` (um módulo por bloco). Eles trazem o
+firmware oficial embutido na IMEM e, como o firmware é marcado como
+confidencial, ficam fora do git: `tools/fetch_official_firmware.py` o baixa de
+um commit fixo e os scripts regeneram os blocos.
 
 ## Descrição / Contexto
 
@@ -147,7 +161,7 @@ endereço, alvo de desvio e AUIPC.
 | `imm_gen.sv` | imediatos I/S/B/U/J com sign-extend | `tb_imm_gen` |
 | `branch_cmp.sv` | 6 condições de desvio (signed e unsigned) | `tb_branch_cmp` |
 | `mult_unit.sv` | MUL / MULH / MULHSU / MULHU (produto de 64 bits) | `tb_mult_unit` |
-| `crc_unit.sv` | CRCB / CRCH / CRCW — estrutural e parametrizada (BLOCKED-XICRC) | `tb_crc_unit` |
+| `crc_unit.sv` | CRCB / CRCH / CRCW — CRC-16/CCITT do firmware oficial: 3 blocos (8/16/32 bits) e mux | `tb_crc_unit` |
 | `lsu.sv` | load/store byte/half/word, sign/zero-extend, byte-write | `tb_lsu` |
 | `control_unit.sv` | decode + FSM de 16 estados | `tb_isa_*` |
 | `rv32_core.sv` | integração do datapath e registradores de estágio | `tb_isa_*`, `tb_random` |
@@ -195,8 +209,8 @@ A verificação foi construída em camadas, cada uma cobrindo um tipo diferente 
 | Firmware real | `riscv64-unknown-elf-gcc -march=rv32im` → grava `0x600DC0DE` e executa EBREAK | PASS |
 | **Diferencial randomizado** | programas aleatórios no RTL e num **modelo de referência** em Python | 20 × 200 instruções idênticos |
 | **Teste de mutação** | 13 bugs realistas injetados no RTL, um por vez | **13/13 detectados** |
-| **Gate-level** | a netlist pós-layout roda firmware + 10 programas aleatórios | equivalente ao modelo |
-| **Gate-level com SDF** | a netlist final com os atrasos reais do layout, nos corners lento, rápido e típico, a 30 ns | 3/3 corners PASS · controle negativo falha como esperado |
+| **Gate-level** | a netlist pós-layout roda firmware autoral, firmware oficial + 10 programas aleatórios | equivalente ao modelo |
+| **Gate-level com SDF** | a netlist final com os atrasos reais do layout, nos corners lento, rápido e típico, a 30 ns | 3/3 corners PASS (incluindo o firmware oficial) · controle negativo falha como esperado |
 
 - **Modelo de referência independente** ([`tools/iss/rv32_iss.py`](tools/iss/rv32_iss.py)):
   simulador de instruções RV32I + Zmmul escrito **a partir da especificação RISC-V,
@@ -274,6 +288,9 @@ Otimização física (30 ns) · correção de slew/cap · SDC de sign-off comple
    de utilização) também viola. O caminho crítico termina no registrador do
    multiplicador: leitura de operando + multiplicação 32×32 no mesmo ciclo.
    Passar de 33,3 MHz exige mudar o RTL ([ADR-019](docs/governance/DECISIONS.md)).
+   Na v1.2 os operandos passaram a ser registrados no fim do DECODE (FSM e CPI
+   iguais): a folga a 30 ns subiu de +0,09 ns para +3,18 ns (Fmax estimada
+   37,3 MHz) na rodada `fase2`.
 8. **Ambiente** — o Docker não monta pastas sincronizadas (Google Drive), o OpenLane
    não roda no Python do Windows (`signal.SIGKILL`) e o modo `--dockerized`
    exige que os caminhos valham para o daemon em containers aninhados. Cada
@@ -303,12 +320,13 @@ Otimização física (30 ns) · correção de slew/cap · SDC de sign-off comple
 
 **Verificação**
 
-- **44/47 instruções** fechadas: RV32I 40/40 · Zmmul 4/4 · Xicrc 0/3 (bloqueada por especificação);
-- **14/14 suítes** de regressão (8 unitárias, 4 de ISA, firmware, diferencial randomizado);
-- **20 programas aleatórios × 200 instruções** idênticos ao modelo de referência, cobrindo 40 instruções distintas;
+- **47/47 instruções** em RTL: RV32I 40/40 · Zmmul 4/4 · Xicrc 3/3 (vetor oficial `0x1E82`; até a v1.1 eram 44/47);
+- **Firmware oficial da Fase 2** em RTL: laço de PASS, `x4 = 0`, 250 instruções, 967 ciclos; com o CRC antigo ele cai em `_error` (controle negativo). Na netlist `fase2`, funcional e com SDF nos 3 corners, termina no mesmo laço de PASS (`0x004003EC`) após os mesmos 967 ciclos;
+- **15/15 suítes** de regressão (8 unitárias, 4 de ISA, firmware autoral, firmware oficial, diferencial randomizado) — PASS no container (Icarus/Verilator) e em Questa (`scripts/core/regression_questa.sh`); lint com 0 erros;
+- **20 programas aleatórios × 200 instruções** idênticos ao modelo de referência, cobrindo 43 instruções distintas (agora com CRCB/CRCH/CRCW);
 - **Mutation score 13/13** — todos os bugs injetados foram detectados;
-- **Gate-level**: firmware + 10 programas aleatórios equivalentes ao modelo nas netlists de todas as rodadas;
-- **Gate-level com atrasos reais (SDF)**: firmware + 3 programas aleatórios PASS nos corners `max_ss` (lento), `min_ff` (rápido) e `nom_tt`, a 30 ns; o controle negativo a 10 ns falha, provando que os atrasos estão aplicados;
+- **Gate-level**: firmware + 10 programas aleatórios equivalentes ao modelo nas netlists de todas as rodadas; na `fase2`, também o firmware oficial;
+- **Gate-level com atrasos reais (SDF)**: na `fase2`, firmware autoral, firmware oficial e 10 programas aleatórios PASS nos corners `max_ss` (lento), `min_ff` (rápido) e `nom_tt`, a 30 ns; o controle negativo a 10 ns falha, provando que os atrasos estão aplicados;
 - **2 bugs reais** encontrados e corrigidos no RTL; **2 lacunas** encontradas e corrigidas na própria verificação.
 
 **Implementação física (OpenLane 2 · sky130_fd_sc_hd · 9 corners)**
@@ -318,12 +336,16 @@ Otimização física (30 ns) · correção de slew/cap · SDC de sign-off comple
 | baseline | base | 40 ns · 25 MHz | 11,57 ns | 35,2 MHz | 0 · 0 | 2 | 7.486 (1,5 ns) | 143 | 46.827 (16.568) | 259.760 µm² | 31,9 mW |
 | opt30 | base | 30 ns · 33,3 MHz | 1,14 ns | 34,7 MHz | 0 · 0 | 2 | 7.620 (1,5 ns) | 140 | 46.826 (16.570) | 259.752 µm² | 42,6 mW |
 | sem_diodos | base | 30 ns · 33,3 MHz | 2,64 ns | 36,6 MHz | 0 · 0 | 19 | 3.139 (1,5 ns) | 111 | 30.947 (691) | 220.016 µm² | 42,0 mW |
-| **final** | **sign-off** | **30 ns · 33,3 MHz** | **0,09 ns** | **33,4 MHz** | **0 · 0** | 24 | **0** (1,5 ns) · 263 (0,75 ns) | 74 | 36.784 (3.686) | 245.867 µm² | 44,5 mW |
+| final (v1.1) | sign-off | 30 ns · 33,3 MHz | 0,09 ns | 33,4 MHz | 0 · 0 | 24 | 0 (1,5 ns) · 263 (0,75 ns) | 74 | 36.784 (3.686) | 245.867 µm² | 44,5 mW |
+| v12 (CRC antigo) | sign-off | 30 ns · 33,3 MHz | 3,76 ns | 38,1 MHz | 0 · 0 | 19 | 0 (1,5 ns) · 305 (0,75 ns) | 11 | 34.841 (1.797) | 233.614 µm² | 14,6 mW |
+| **fase2** | **sign-off** | **30 ns · 33,3 MHz** | **3,18 ns** | **37,3 MHz** | **0 · 0** | 15 | **0** (1,5 ns) · 105 (0,75 ns) | 6 | 34.502 (1.497) | 231.112 µm² | 9,1 mW |
 
 - **SDC "base"** = só clock e atrasos de I/O: clock ideal, sem derating nem incerteza, e o limite de slew da biblioteca (1,5 ns). Por isso a folga das três primeiras é otimista. **SDC "sign-off"** = restrições completas do OpenLane (`openlane/constraints/signoff.sdc`): clock propagado, derating de 5 %, incerteza de 0,25 ns, meta de slew de 0,75 ns;
-- Die de 820 × 831 µm em todas as rodadas; hold fechado em todos os corners;
+- Die de 820 × 831 µm até a v1.1 e de 808 × 818 µm (0,661 mm²) na `fase2`; hold fechado em todos os corners;
+- **v12** = primeira rodada com os operandos do multiplicador registrados, ainda com o Xicrc anterior ao firmware oficial; fica na tabela só como passo intermediário. A `fase2` é a rodada da entrega;
+- **fase2** = RTL da Fase 2 (CRC oficial, ADR-020) com os operandos do multiplicador registrados no fim do DECODE: o caminho crítico deixou de somar leitura do banco e multiplicação no mesmo ciclo. Retomada do roteamento global com `GRT_ADJUSTMENT` 0,25 para eliminar uma violação de área mínima de Metal3 da primeira tentativa (ADR-022);
 - **Fmax estimada** = 1000 / (período − folga no pior corner); é uma estimativa, não uma rodada fechada nessa frequência;
-- O que resta na final fica nos corners lentos (`ss`, 100 °C, 1,60 V): 263 pinos acima da meta de 0,75 ns (pior 1,42 ns), 74 de capacitância (excesso máximo 0,084 pF) e 24 de antena (pior razão 4,34 em met3). Ver KI-10 e KI-11.
+- O que resta na `fase2` fica nos corners lentos (`ss`, 100 °C, 1,60 V): 105 pinos acima da meta de 0,75 ns (pior 1,03 ns), 6 de capacitância (excesso máximo 0,045 pF) e 15 de antena (pior razão 3,06 em met3). Na v1.1 eram 263, 74 e 24. Ver KI-10 e KI-11.
 
 **Varredura — onde está o limite** (mesma configuração da final, um parâmetro por vez)
 
@@ -361,10 +383,39 @@ corner, layout e a comparação completa entre as rodadas físicas. Gerado por
 ### 🔲 Layout final (GDSII)
 
 <p align="center">
-  <a href="docs/evidence/openlane/run_final/rv32_core_layout.png">
-    <img src="docs/evidence/openlane/run_final/rv32_core_layout.png" width="440" alt="Layout GDSII do rv32_core">
+  <a href="docs/evidence/openlane/run_fase2/rv32_core_layout.png">
+    <img src="docs/evidence/openlane/run_fase2/rv32_core_layout.png" width="440" alt="Layout GDSII do rv32_core">
   </a>
-  <br><sub>GDSII final do <code>rv32_core</code> renderizado com o KLayout (820 × 831 µm, ~37 mil células sky130).</sub>
+  <br><sub>GDSII da rodada <code>fase2</code> do <code>rv32_core</code> renderizado com o KLayout (808 × 818 µm, ~34,5 mil células sky130). Métricas, <code>config.json</code> e imagem em <a href="docs/evidence/openlane/run_fase2/"><code>run_fase2/</code></a>; GDSII (61 MB), netlist gate-level e SDFs ficam fora do git e são regenerados por <code>make openlane-fase2</code>.</sub>
+</p>
+
+### 🧊 Layout em 3D
+
+<p align="center">
+  <a href="docs/evidence/openlane/run_fase2/rv32_core_layout_3d.png"><img src="docs/evidence/openlane/run_fase2/rv32_core_layout_3d.png" width="380" alt="Vista 3D explodida das camadas do GDSII"></a>
+  <a href="docs/evidence/openlane/run_fase2/rv32_core_layout_3d_zoom.png"><img src="docs/evidence/openlane/run_fase2/rv32_core_layout_3d_zoom.png" width="420" alt="Região de 22 x 22 um do layout em 3D"></a>
+  <br><sub>Esquerda: as camadas do chip inteiro empilhadas (difusão, poly, li1, met1–met5), dos 4,7 milhões de polígonos do GDSII. Direita: 22 × 22 µm no centro do die com os polígonos extrudados. Gerado por <code>tools/render_gds_3d.py</code>; as alturas são ilustrativas.</sub>
+</p>
+
+### 🧮 Síntese
+
+<p align="center">
+  <a href="docs/evidence/synthesis/sintese_resumo.png"><img src="docs/evidence/synthesis/sintese_resumo.png" width="760" alt="Células por módulo na síntese e células SKY130 da netlist final"></a>
+  <br><sub>Yosys: 22.147 células genéricas, o multiplicador responde por 14.537. Netlist final: 25.535 células lógicas SKY130 e 1.278 flip-flops. Gerado por <code>tools/synth_stats.py</code> (<a href="docs/evidence/synthesis/yosys_stat.txt">saída do Yosys</a>).</sub>
+</p>
+
+### 🧩 Plataforma ChipInventor
+
+<p align="center">
+  <a href="docs/evidence/chipinventor/firmware_oficial_advanced_simulation.png"><img src="docs/evidence/chipinventor/firmware_oficial_advanced_simulation.png" width="400" alt="Advanced Simulation no ChipInventor: firmware oficial PASS com x4 = 0"></a>
+  <a href="docs/evidence/chipinventor/diagrama_sistema.png"><img src="docs/evidence/chipinventor/diagrama_sistema.png" width="400" alt="Sistema montado no canvas do ChipInventor"></a>
+  <br><sub>Esquerda: firmware oficial na Advanced Simulation da plataforma, <code>PC final = 004003ec</code>, <code>x4 = 00000000</code>, PASS. Direita: núcleo, decodificador, IMEM e DMEM no canvas (caminhos de ida; o retorno de dados está no bloco <code>soc_top</code>). Os 14 blocos estão em <a href="docs/evidence/chipinventor/blocos/"><code>blocos/</code></a>.</sub>
+</p>
+
+### 🗺️ Datapath
+
+<p align="center">
+  <a href="docs/architecture/datapath.svg"><img src="docs/architecture/datapath.svg" width="760" alt="Datapath do núcleo multicycle"></a>
 </p>
 
 ### 〰️ Firmware executando
@@ -376,6 +427,14 @@ Cada instrução passa por FETCH → DECODE → EXECUTE → WRITE-BACK:
 No fim, a assinatura `0x600DC0DE` é gravada na DMEM e o EBREAK levanta `halt_o`:
 
 <a href="docs/evidence/waveforms/firmware_fim.svg"><img src="docs/evidence/waveforms/firmware_fim.svg" alt="Waveform: fim do firmware"></a>
+
+**Firmware oficial da Fase 2** — começa em `0x00400000` logo depois do reset:
+
+<a href="docs/evidence/waveforms/firmware_oficial_inicio.svg"><img src="docs/evidence/waveforms/firmware_oficial_inicio.svg" alt="Waveform: início do firmware oficial"></a>
+
+No fim, confere os valores gravados na DMEM, escreve `x4 = 0` (`addi x4, x0, 0`) e entra no laço de PASS em `0x004003EC` (`j .`):
+
+<a href="docs/evidence/waveforms/firmware_oficial_fim.svg"><img src="docs/evidence/waveforms/firmware_oficial_fim.svg" alt="Waveform: fim do firmware oficial"></a>
 
 ---
 
@@ -422,11 +481,11 @@ FSM de 16 estados, datapath multicycle, SoC de simulação.
 **F4 — Fechamento RV32I** ✅ Concluída
 40/40 instruções com teste dirigido; dois bugs de PC corrigidos.
 
-**F5 — Zmmul + Xicrc** 🟡 Parcial
-Zmmul 4/4. Xicrc implementada de forma estrutural e parametrizada, aguardando os parâmetros oficiais (SG-01).
+**F5 — Zmmul + Xicrc** ✅ Concluída em RTL
+Zmmul 4/4. Xicrc 3/3 com a semântica do firmware oficial (SG-01, ADR-020).
 
-**F6 — Firmware** 🟡 Parcial
-Firmware autoral executando no RTL e na netlist gate-level; firmware oficial ainda não publicado (SG-05).
+**F6 — Firmware** ✅ Concluída
+Firmware oficial e autoral PASS no RTL, na netlist `fase2` e na netlist com SDF nos 3 corners.
 
 **F7 — OpenLane baseline** ✅ Concluída
 40 ns (25 MHz), DRC 0, LVS 0, timing fechado em todos os corners.
@@ -438,7 +497,7 @@ Firmware autoral executando no RTL e na netlist gate-level; firmware oficial ain
 Netlists pós-layout equivalentes ao modelo de referência; a final também com atrasos reais (SDF) nos corners lento, rápido e típico.
 
 **F10 — Relatório, vídeo e submissão** 🟡 Em andamento
-Relatório técnico, notebooks, dashboard (GitHub Pages), apresentação, roteiro e pacote de entrega prontos; vídeo em gravação.
+14 blocos na plataforma ChipInventor e firmware oficial PASS na Advanced Simulation; relatório técnico entregue (15 páginas, ordem do guia); vistas 3D do GDSII e resumo da síntese; apresentação atualizada; vídeo em gravação.
 
 ---
 
@@ -453,6 +512,8 @@ Relatório técnico, notebooks, dashboard (GitHub Pages), apresentação, roteir
 | **v0.9** · `final-fisico` | 25/09/2026 | Primeira causa do slew encontrada: 16.570 diodos inseridos depois do reparo; repositório limpo para publicação |
 | **v1.0** · `signoff` | 26/09/2026 | Segunda causa: SDC incompleto. Com o SDC de sign-off, nenhum pino acima do limite de slew da biblioteca e timing fechado com derating |
 | **v1.1** · `final` | 26/09/2026 | **Etapa final.** Gate-level com atrasos reais (SDF) em 3 corners + controle negativo; varredura de frequência e densidade (30 ns / 35 % é o ótimo); dashboard no GitHub Pages; origem e histórico no README |
+| **v1.2** · `fase2` | 28/10/2026 | Firmware oficial publicado: Xicrc fechado como CRC-16/CCITT-FALSE (47/47), operandos do multiplicador registrados, GDSII refeito (DRC 0, LVS 0, +3,18 ns a 30 ns), firmware oficial PASS em RTL, netlist e SDF |
+| **v1.3** · `chipinventor` | 16/12/2026 | 14 blocos na plataforma ChipInventor e firmware oficial PASS na Advanced Simulation; vistas 3D do GDSII, resumo da síntese, figura do datapath; relatório da Fase 2 entregue |
 
 Detalhe completo por versão em [`CHANGELOG.md`](versioning/CHANGELOG.md) e, por
 sessão de trabalho (o que foi tentado, o que falhou e por quê), em
@@ -469,13 +530,18 @@ sessão de trabalho (o que foi tentado, o que falhou e por quê), em
 
 **Dependem de material da organização** (não podem ser feitos sem inventar especificação)
 
-- Parâmetros oficiais do CRC (polinômio, valor inicial, reflexão, XOR final) → fechar **47/47** ([SG-01](docs/governance/SPEC_GAPS.md));
-- Macro física de memória e pinagem → integrar no `chip_top` e fechar o SoC completo (SG-02, SG-03);
-- Firmware oficial → executar no RTL e na netlist (SG-05).
+- Macro física de memória e pinagem → integrar no `chip_top` e fechar o SoC completo (SG-02, SG-03).
+
+**Para a entrega da Fase 2**
+
+- ✅ OpenLane, GLS e GLS com SDF refeitos com o CRC corrigido, com o firmware oficial na netlist (KI-13, ADR-022);
+- ✅ 14 blocos na plataforma ChipInventor, firmware oficial PASS na Advanced Simulation;
+- ✅ Relatório técnico (PDF) entregue à organização;
+- Vídeo de 5 a 7 minutos.
 
 **Próximos passos técnicos depois desta versão** (o que eu faria em uma v2)
 
-- **Multiplicador em dois ciclos** (ou operandos registrados antes dele): é o caminho crítico e a alavanca para passar de 33,3 MHz;
+- **Rodada a 27 ns (37 MHz)**: com os operandos do multiplicador registrados (v1.2), a folga a 30 ns é de +3,18 ns, o que estima 26,8 ns como período mínimo; depois disso, multiplicador em dois ciclos;
 - **Reparo de projeto depois do reparo de antena** (fluxo customizado do OpenLane): resolveria o conflito entre antena e capacitância que sobra nos corners lentos ([KI-10, KI-11](docs/governance/KNOWN_ISSUES.md));
 - **Timing checks na simulação** (setup/hold dinâmicos) com um simulador que os implemente — o Icarus 12 anota os atrasos, mas não verifica setup/hold; hoje isso fica com a STA;
 - **Tapeout** do SoC completo por um programa de shuttle (ChipInventor, Tiny Tapeout, chipIgnite).
@@ -534,7 +600,7 @@ tb/
 firmware/
   smoke/         firmware de smoke-test (assembly, estilo riscv-tests)
   linker/        linker script com o mapa de memória do SoC
-  official/      ponto de entrada do firmware oficial (SG-05)
+  official/      firmware oficial da Fase 2 (baixado por tools/fetch_official_firmware.py; fora do git)
 openlane/
   config/        config.json (40 ns) · config_opt30.json (30 ns) · config_sem_diodos.json · config_final.json (30 ns · SDC de sign-off)
                  config_sweep_28ns.json · config_sweep_u45.json (varredura)
@@ -544,18 +610,22 @@ tools/
   mutation/      teste de mutação
   docker/        Dockerfile da imagem de desenvolvimento
   build_reports.py · build_dashboard.py · make_notebooks.py · vcd2svg.py · clean_log.py
+  render_gds_3d.py · synth_stats.py   vistas 3D do GDSII e resumo da síntese
+  build_chipinventor_*.py · build_fpga_project.py   blocos ChipInventor / FPGA (gerados fora do git)
+  fetch_official_firmware.py   baixa o firmware oficial de um commit fixo
   sky130_timing_models.awk   ajuste dos modelos temporais da SKY130 para o Icarus (GLS com SDF)
 scripts/
   _env.sh        detecção de ambiente (Windows / Linux / nativo)
   core/          etapas que rodam dentro do ambiente (regression, firmware, gls, gls_sdf, lint, mutation)
   run_*.sh       um script por etapa
+fpga/            adaptação para FPGA (multiplicador 33×33, pinagem da placa)
 notebooks/       00–03 + _common.py
 reports/         summary.json · RESUMO.md · regressão · mutação · gate-level · sweep físico
 docs/
-  architecture/  visão da arquitetura (diagramas Mermaid)
-  governance/    DECISIONS (ADR-001–019) · SPEC_GAPS · KNOWN_ISSUES · STATUS · TEST_MATRIX
-  submission/    RELATORIO.md (relatório técnico, tópicos 1–6 do guia)
-  evidence/      logs · waveforms · cobertura da ISA · métricas e layouts do OpenLane
+  architecture/  visão da arquitetura (diagramas Mermaid) · datapath.svg
+  governance/    DECISIONS (ADR-001–022) · SPEC_GAPS · KNOWN_ISSUES · STATUS · TEST_MATRIX
+  evidence/      logs · waveforms · cobertura da ISA · métricas e layouts (2D e 3D) do OpenLane
+                 synthesis/ (Yosys + células da netlist) · chipinventor/ (prints da plataforma)
   img/           imagens do README
 versioning/      CHANGELOG · HISTORICO · REGISTRO_MESTRE
 .github/workflows/  ci.yml (verificação a cada push) · pages.yml (dashboard no GitHub Pages)
@@ -571,9 +641,9 @@ pacote de entrega da competição.
 
 | Documento | Conteúdo |
 |---|---|
-| [Relatório técnico](docs/submission/RELATORIO.md) | visão geral, instruções, datapath, módulos, firmware, OpenLane |
+| [Datapath](docs/architecture/datapath.svg) | núcleo multicycle e unidade de controle em uma figura |
 | [Registro mestre](versioning/REGISTRO_MESTRE.md) | cada requisito do guia ligado à evidência que o comprova |
-| [Decisões (ADRs)](docs/governance/DECISIONS.md) | 19 decisões de arquitetura e engenharia, incluindo os bugs corrigidos |
+| [Decisões (ADRs)](docs/governance/DECISIONS.md) | 22 decisões de arquitetura e engenharia, incluindo os bugs corrigidos |
 | [Lacunas do guia](docs/governance/SPEC_GAPS.md) | o que o guia não especifica e como cada ponto foi tratado |
 | [Problemas conhecidos](docs/governance/KNOWN_ISSUES.md) | limitações registradas, abertas e resolvidas |
 | [Matriz de testes](docs/governance/TEST_MATRIX.csv) | 47 instruções × testbench × status |
@@ -587,20 +657,21 @@ pacote de entrega da competição.
 
 | | Lacuna | Tratamento |
 |---|---|---|
-| SG-01 | Parâmetros do CRC (Xicrc) | unidade pronta e parametrizada; marcada `BLOCKED-XICRC` |
+| SG-01 | Parâmetros do CRC (Xicrc) | ✅ fechada pelo firmware oficial (ADR-020) |
 | SG-02 | Macro física das memórias (IMEM de até 4 MB) | modelos de simulação; o núcleo foi fechado fisicamente sozinho |
 | SG-03 | Pinagem GPIO/serial | pinos reservados com tie-off seguro; marcada `BLOCKED-PINOUT` |
 | SG-04 | Polaridade do reset | ativo-alto (padrão SKY130), a confirmar |
-| SG-05 | Firmware oficial | firmware autoral usado como evidência interina |
+| SG-05 | Firmware oficial | ✅ publicado em 28/10/2026; PASS em RTL, na netlist e com SDF |
 
 ---
 
 ## Status
 
-🟢 **Concluído no escopo da Fase 2 (v1.1)** — tudo que depende apenas do projeto está
-implementado, verificado (inclusive com os atrasos reais do layout) e fechado fisicamente. O que resta (3 instruções de
-CRC, memória física, pinagem e firmware oficial) depende de material que a
-organização ainda não publicou.
+🟡 **Entrega técnica da Fase 2 concluída (v1.3)** — 47/47 instruções;
+firmware oficial PASS em RTL, na plataforma ChipInventor, na netlist e com SDF
+nos 3 corners; GDSII com DRC 0, LVS 0 e folga de +3,18 ns a 30 ns; relatório
+entregue. Falta o vídeo. Memória física e pinagem continuam dependendo de
+material da organização (SG-02, SG-03).
 
 ---
 
@@ -626,7 +697,9 @@ organização ainda não publicou.
 
 ---
 
-## 🤖 Autor
+## 🤖 Autores
+
+**Yuri Fernando Dubbern** (UFSCar) · **João Henrique Menezes Oliveira** (UFMG) — equipe na ChampionCHIP eXperience.
 
 **Yuri Fernando Dubbern**
 

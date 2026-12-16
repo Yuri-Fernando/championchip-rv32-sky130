@@ -34,7 +34,7 @@ Requisitos R1–R10 conforme extraídos na seção 2 do Plano Mestre.
 | R2 | Core 32 bits multicycle, FSM, datapath modular | ✅ | [`rtl/core/`](../rtl/core/), [arquitetura](../docs/architecture/overview.md) |
 | R3 | IMEM até 4 MB em 0x0040_0000; DMEM 8 kB em 0x1001_0000 | ✅ funcional / 🟡 físico | [`rtl/memory/`](../rtl/memory/); macro física: SG-02 |
 | R4 | LSU byte/half/word, sign/zero-extend, byte-write | ✅ | `tb_lsu`, `tb_isa_mem_upper_sys`, mutantes de LSU mortos |
-| R5 | Relatório com os tópicos 1 a 6 | ✅ | [`RELATORIO.md`](../docs/submission/RELATORIO.md) |
+| R5 | Relatório com os tópicos 1 a 6 | ✅ | PDF de 15 páginas entregue à organização (não versionado) |
 | R6 | Área, densidade, GDSII, netlist GL, config | ✅ | [`docs/evidence/openlane/`](../docs/evidence/openlane/), [`physical_sweep.csv`](../reports/physical_sweep.csv) |
 | R7 | Waveform e logs até o fim do firmware oficial | 🟡 | firmware autoral: [log](../docs/evidence/logs/firmware_smoke.log), [waveforms](../docs/evidence/waveforms/); oficial: SG-05 |
 | R8 | Vídeo de 5 a 7 min | 🟡 material pronto | apresentação de 17 slides e roteiro (~6:26), mantidos fora do repositório; gravação: autor |
