@@ -1,0 +1,12 @@
+WARNING: rtl/memory/imem.sv:32: $readmemh(firmware/official/firmware.hex): Not enough words in the file for the requested range [0:4095].
+VCD info: dumpfile docs/evidence/waveforms/firmware_official.vcd opened for output.
+[INFO] fim em pc=004003ec apos 967 ciclos / 250 buscas
+[ pass ] firmware chegou ao laco final (j .)
+[ pass ] nenhuma instrucao ilegal executada
+[ pass ] laco final e o de PASS (0x004003EC), nao o de _error
+[INFO] x4=00000000 (escrito=1)
+[ pass ] x4 escrito pelo firmware e igual a 0x00000000
+[ pass ] dest_data = 11111111/22222222/33333333
+[ pass ] test_ram[0] = 12345678 (SW)
+=== tb_firmware_official: PASS ===
+tb/firmware/tb_firmware_official.sv:116: $finish called at 9690 (1s)

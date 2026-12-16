@@ -12,19 +12,22 @@
 # (lancado pelo openlane) pede um bind mount "-v $PWD:$PWD", esse path e
 # resolvido pelo DAEMON Docker real (a VM do Docker Desktop), nao pelo
 # container que fez o pedido. Por isso o espelho e montado em
-# /run/desktop/mnt/host/c/tmp/championchip-build (o caminho que a propria VM
-# usa para o drive C:) no MESMO caminho em todos os niveis.
+# /run/desktop/mnt/host/<drive>/<espelho> (o caminho que a propria VM usa para
+# o drive do host) no MESMO caminho em todos os niveis. Espelho: _env.sh.
 #
 # Uso: bash scripts/run_openlane.sh [config.json] [rotulo]
 #   bash scripts/run_openlane.sh                                        -> baseline (run_best/)
 #   bash scripts/run_openlane.sh openlane/config/config_opt30.json opt30 -> run_opt30/
+# Retomar de uma etapa de um run anterior (caminhos dentro do espelho):
+#   OL_EXTRA="--from OpenROAD.GlobalRouting --with-initial-state <run>/<NN-etapa>/state_out.json" \
+#     bash scripts/run_openlane.sh openlane/config/config_fase2.json fase2
 # =============================================================================
 set -uo pipefail
-PROJDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# Path do drive C: como a VM do Docker Desktop o enxerga: valido tanto no
+source "$(dirname "${BASH_SOURCE[0]}")/_env.sh"
+# Path do espelho como a VM do Docker Desktop o enxerga: valido tanto no
 # docker run externo quanto nos containers aninhados que o openlane lanca
-# via docker.sock (ver DECISIONS.md ADR-012; substitui a rota via WSL).
-MIRROR_MOUNT="/run/desktop/mnt/host/c/tmp/championchip-build"
+# via docker.sock (ver DECISIONS.md ADR-012 e ADR-021).
+MIRROR_MOUNT="$MIRROR_VM"
 
 bash "$PROJDIR/scripts/sync_mirror.sh" to
 
@@ -48,7 +51,7 @@ docker run --rm -t \
   -v "/var/run/docker.sock:/var/run/docker.sock" \
   -w "${MIRROR_MOUNT}" \
   championchip-dev:latest \
-  bash -c "openlane --dockerized --run-tag '$TAG' '$CONFIG'" \
+  bash -c "openlane --dockerized --run-tag '$TAG' ${OL_EXTRA:-} '$CONFIG'" \
   2>&1 | tee "$PROJDIR/docs/evidence/logs/openlane_${LABEL}.log"
 
 RC=${PIPESTATUS[0]}
@@ -58,14 +61,19 @@ for PY in python py python3; do
   "$PY" "$PROJDIR/tools/clean_log.py" "$PROJDIR/docs/evidence/logs/openlane_${LABEL}.log" >/dev/null 2>&1 && break
 done
 
-# O run completo (~2 GB) fica SOMENTE no mirror local (C:/tmp), nunca na
+# O run completo (~2 GB) fica SOMENTE no mirror local, nunca na
 # pasta sincronizada do Google Drive; copiamos apenas as evidencias finais.
-LATEST_RUN="/c/tmp/championchip-build/${CONFIG_DIR}/runs/$TAG"
+LATEST_RUN="$MIRROR_POSIX/${CONFIG_DIR}/runs/$TAG"
 echo "Run: $LATEST_RUN"
 if [ -d "$LATEST_RUN/final" ]; then
   cp "$LATEST_RUN/final/metrics.json" "$EVID/metrics.json" 2>/dev/null
   cp "$LATEST_RUN/final/gds/"*.gds "$EVID/" 2>/dev/null
   cp "$LATEST_RUN/final/nl/"*.nl.v "$EVID/" 2>/dev/null
+  # SDFs dos corners usados pelo gate-level com atrasos reais (run_gls_sdf.sh)
+  mkdir -p "$EVID/sdf"
+  for C in max_ss_100C_1v60 min_ff_n40C_1v95 nom_tt_025C_1v80; do
+    cp "$LATEST_RUN/final/sdf/$C/"*.sdf "$EVID/sdf/" 2>/dev/null
+  done
   cp "$PROJDIR/$CONFIG" "$EVID/config.json" 2>/dev/null || true
   echo "Evidencias copiadas para $EVID"
 fi

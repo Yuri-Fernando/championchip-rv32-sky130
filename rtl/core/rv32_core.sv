@@ -145,7 +145,7 @@ module rv32_core (
         .result_o  (mult_result)
     );
 
-    // ---- CRC Xicrc (BLOCKED-XICRC, ver crc_unit.sv) -----------------------------
+    // ---- CRC Xicrc (semantica oficial, ver crc_unit.sv) --------------------------
     crc_unit u_crc (
         .rs1_i         (rs1_rdata),
         .rs2_i         (rs2_rdata),

@@ -6,7 +6,7 @@ gen_random_program.py - Gerador de programas aleatorios para teste diferencial
 Estrutura de cada programa:
   1. prologo: x31 = base da DMEM; x1..x30 com valores aleatorios (LUI+ADDI),
      incluindo casos extremos (0, -1, INT_MIN, INT_MAX, 0xFFFFFFFF...)
-  2. N instrucoes aleatorias validas: ALU reg/imm, Zmmul, LUI/AUIPC,
+  2. N instrucoes aleatorias validas: ALU reg/imm, Zmmul, Xicrc, LUI/AUIPC,
      loads/stores alinhados na janela [0, 256) da DMEM, branches e JAL
      SEMPRE para frente (o programa sempre termina; sem loops)
   3. epilogo "assinatura": SW x1..x30 em DMEM[0x100 + 4*i], depois EBREAK
@@ -66,10 +66,10 @@ LOOP_CNT = 30  # contador dos lacos de contagem regressiva (nao e escrito dentro
 
 
 def simple_op(rng: random.Random, rd_pool: list[int]) -> tuple[str, int]:
-    """Uma instrucao sem controle de fluxo (ALU, Zmmul, upper, load, store)."""
+    """Uma instrucao sem controle de fluxo (ALU, Zmmul, Xicrc, upper, load, store)."""
     src = lambda: rng.randint(0, 31)
-    kind = rng.choices(["alu_r", "alu_i", "shift_i", "mul", "upper", "load", "store"],
-                       weights=[20, 15, 6, 8, 5, 12, 12])[0]
+    kind = rng.choices(["alu_r", "alu_i", "shift_i", "mul", "crc", "upper", "load", "store"],
+                       weights=[20, 15, 6, 8, 6, 5, 12, 12])[0]
     rd = rng.choice(rd_pool)
     if kind == "alu_r":
         f3, f7 = rng.choice(R_OPS)
@@ -81,6 +81,8 @@ def simple_op(rng: random.Random, rd_pool: list[int]) -> tuple[str, int]:
         return kind, r(0x13, f3, f7, rd, src(), rng.randint(0, 31))
     if kind == "mul":
         return kind, r(0x33, rng.randint(0, 3), 0x01, rd, src(), src())
+    if kind == "crc":  # CRCB/CRCH/CRCW: funct7 0x40, funct3 0..2
+        return kind, r(0x33, rng.randint(0, 2), 0x40, rd, src(), src())
     if kind == "upper":
         return kind, u(rng.choice([0x37, 0x17]), rd, rng.getrandbits(20))
     if kind == "load":

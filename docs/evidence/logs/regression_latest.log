@@ -14,8 +14,9 @@ PASS  isa/tb_isa_branch_jump
 PASS  isa/tb_isa_zmmul
 ==== 3. FIRMWARE (GCC RISC-V -> ELF -> hex -> simulacao) ====
 PASS  firmware/smoke_test
+PASS  firmware/official
 ==== 4. DIFERENCIAL RANDOMIZADO vs modelo de referencia (20 x 200 instr.) ====
-cobertura do corpo aleatorio: 40 instrucoes distintas, 3644 execucoes
+cobertura do corpo aleatorio: 43 instrucoes distintas, 3678 execucoes
 random: 20/20 programas identicos ao modelo de referencia
 PASS  random/diferencial (20/20)
 ==== RESULTADO: TUDO PASSOU ====

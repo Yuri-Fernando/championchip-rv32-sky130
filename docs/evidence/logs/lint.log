@@ -1,9 +1,12 @@
+%Warning-DECLFILENAME: rtl/core/crc_unit.sv:24:8: Filename 'crc_unit' does not match MODULE name: 'crc16_byte'
+   24 | module crc16_byte (
+      |        ^~~~~~~~~~
+                       ... For warning description see https://verilator.org/warn/DECLFILENAME?v=5.020
+                       ... Use "/* verilator lint_off DECLFILENAME */" and lint_on around source to disable this message.
 %Warning-UNUSEDSIGNAL: rtl/top/chip_top.sv:28:25: Signal is not used: 'rx_i'
                                                 : ... note: In instance 'chip_top'
    28 |     input  logic        rx_i,
       |                         ^~~~
-                       ... For warning description see https://verilator.org/warn/UNUSEDSIGNAL?v=5.020
-                       ... Use "/* verilator lint_off UNUSEDSIGNAL */" and lint_on around source to disable this message.
 %Warning-UNUSEDSIGNAL: rtl/top/chip_top.sv:33:18: Signal is not used: 'pc_dbg'
                                                 : ... note: In instance 'chip_top'
    33 |     logic [31:0] pc_dbg, halt_dbg_bit;
@@ -40,9 +43,9 @@
                                                      : ... note: In instance 'chip_top.u_soc.u_core.u_ctrl'
    84 |     logic [4:0] rd_addr;
       |                 ^~~~~~~
-%Warning-UNUSEDSIGNAL: rtl/core/crc_unit.sv:33:25: Bits of signal are not used: 'rs1_i'[31:16]
+%Warning-UNUSEDSIGNAL: rtl/core/crc_unit.sv:37:25: Bits of signal are not used: 'rs2_i'[31:16]
                                                  : ... note: In instance 'chip_top.u_soc.u_core.u_crc'
-   33 |     input  logic [31:0] rs1_i,       
+   37 |     input  logic [31:0] rs2_i,       
       |                         ^~~~~
 %Warning-UNUSEDSIGNAL: rtl/core/imm_gen.sv:8:25: Bits of signal are not used: 'instr_i'[6:0]
                                                : ... note: In instance 'chip_top.u_soc.u_core.u_imm_gen'
@@ -60,4 +63,4 @@
                                                   : ... note: In instance 'chip_top.u_soc.u_core.u_mult'
    25 |     logic signed [64:0] product_uu;  
       |                         ^~~~~~~~~~
-%Error: Exiting due to 15 warning(s)
+%Error: Exiting due to 16 warning(s)

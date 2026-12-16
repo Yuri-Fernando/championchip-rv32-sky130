@@ -8,7 +8,24 @@ comportamento não especificado (Artigo IV / princípio P4 do Plano Mestre).
 
 ## SG-01 — Semântica matemática da extensão Xicrc (CRCB/CRCH/CRCW)
 
-**Status:** 🔴 BLOCKED-XICRC (não fechado)
+**Status:** ✅ Fechado em 2026-10-28 pelo firmware oficial da Fase 2 (ADR-020)
+
+**Resolução:** o firmware oficial (`CCX_Brasil_Edition_Firmware_Stage_2`,
+seção `_rvbl2_crc_test`) usa `crcb s0, s1, s0` a partir de `s0 = 0xFFFF` e
+espera `0x1E82` para os bytes `12 34 56 78 90 AB CD EF`, por CRCB (8 bytes),
+CRCH (4 meias palavras) ou CRCW (2 palavras). Disso decorre:
+- `rs1` é o **dado** e `rs2[15:0]` é o **estado**; `rd` = novo estado em 16 bits;
+- CRC-16/CCITT-FALSE: polinômio `0x1021`, MSB primeiro, sem reflexão, sem XOR
+  final (o encadeamento entre instruções só fecha com XOR final zero);
+- o byte **mais** significativo do dado é processado primeiro.
+
+A convenção provisória anterior (estado em `rs1`, dado em `rs2`, byte menos
+significativo primeiro) dava `0xCB31` e levava o firmware oficial a `_error`;
+o controle negativo com o RTL antigo reproduz essa falha. `crc_unit.sv` foi
+reescrito, `crc_blocked_o` passou a 0, `tb_crc_unit.sv` usa os vetores
+oficiais e o ISS/teste diferencial passaram a cobrir o Xicrc.
+
+**Histórico (antes do firmware oficial):**
 
 **Lacuna:** o guia oficial define opcode/funct3/funct7 de CRCB/CRCH/CRCW mas
 não especifica: polinômio, valor de inicialização, reflexão de entrada/saída
@@ -27,9 +44,8 @@ referência, testbench do ChipInventor, ou documentação adicional) pelo menos
 resultado esperado (critério do Plano Mestre, seção 5.4). Substituir os
 parâmetros placeholder do `crc_unit` e criar `tb/isa/tb_xicrc_golden.sv`.
 
-**Impacto na submissão:** ISA fecha em 44/47 (RV32I 40/40 + Zmmul 4/4).
-Xicrc permanece arquiteturalmente pronto para integração imediata assim que
-a especificação chegar.
+**Impacto na submissão (histórico):** ISA fechava em 44/47. Com a
+resolução acima, 47/47 em simulação RTL.
 
 ---
 
@@ -82,7 +98,20 @@ o template oficial antes do freeze físico (seção 3.3 do Plano Mestre).
 
 ## SG-05 — Firmware oficial da competição
 
-**Status:** 🔴 Não disponível neste repositório
+**Status:** ✅ Disponível desde 2026-10-28; executa até PASS em RTL
+
+**Resolução:** firmware publicado em
+`github.com/championchip-experience-community/CCX_Brasil_Edition_Firmware_Stage_2`
+(commit `edc7d59`). O arquivo é marcado como confidencial pelo dono, então
+não é versionado aqui: `tools/fetch_official_firmware.py` baixa o commit fixo
+para `firmware/official/` (ignorado pelo git) e gera `firmware.hex`.
+Critério de término: o firmware grava o resultado em `x4` (`0` = PASS,
+`0xFFFFFFFF` = FAIL) e fica em `j .` (`0x004003EC` PASS, `0x004003F4` FAIL).
+`.text` e `.rodata` ficam na IMEM (`0x00400000`); `.bss` na DMEM
+(`0x10010000`). `tb/firmware/tb_firmware_official.sv` exige o laço de PASS e
+`x4 = 0`.
+
+**Histórico (antes do firmware oficial):**
 
 **Lacuna:** não há, nesta pasta de projeto, repositório/template oficial da
 ChampionCHIP nem firmware de referência — apenas o guia em PDF e o Plano

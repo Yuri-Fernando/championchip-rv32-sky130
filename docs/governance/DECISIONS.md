@@ -369,3 +369,80 @@ multiplicador em dois ciclos (ou registrar os operandos antes dele) é a
 alavanca para passar de 33,3 MHz.
 **Registro:** runs completas em `desconsiderar/openlane_runs/sweep_*.tar.gz`;
 métricas em `docs/evidence/openlane/run_sweep_*/`.
+
+## ADR-020 — Xicrc com a semântica do firmware oficial e x4 como resultado
+
+**Contexto:** em 2026-10-28 a organização publicou o firmware de validação da
+Fase 2 (`CCX_Brasil_Edition_Firmware_Stage_2`, commit `edc7d59`). Ele fecha as
+lacunas SG-01 (CRC) e SG-05 (firmware). O arquivo é marcado como confidencial
+pelo dono; por isso é baixado por `tools/fetch_official_firmware.py` para
+`firmware/official/` (fora do git) em vez de versionado.
+
+**Decisão 1, CRC:** `crcb/crch/crcw rd, rs1, rs2` calculam
+`rd = CRC16(dado = rs1, estado = rs2[15:0])`, CRC-16/CCITT-FALSE (`0x1021`, MSB
+primeiro, sem reflexão, sem XOR final), byte mais significativo do dado
+primeiro. Única leitura compatível com o vetor oficial (`0xFFFF` + `12 34 56
+78 90 AB CD EF` = `0x1E82` pelos três tamanhos, com encadeamento). A estrutura
+do Block Guide foi mantida: três blocos (8, 16 e 32 bits) e o mux da Tabela 11,
+agora como cadeias de um submódulo `crc16_byte` (forma compacta de XORs,
+igual aos 8 passos bit a bit para os 2^24 pares estado/byte). O mesmo RTL
+alimenta ASIC, testes e os diagramas da ChipInventor.
+
+**Decisão 2, término do firmware:** o oficial não usa EBREAK. Ele grava `x4`
+(`0` = PASS, `0xFFFFFFFF` = FAIL) e fica em `j .`; o fim é detectado pelo
+mesmo PC buscado duas vezes seguidas. A interface do `rv32_core` **não**
+mudou: no OpenLane ele é o macro físico (`DESIGN_NAME`), e portas de depuração
+virariam 38 pinos reais. Em RTL, o testbench reconstrói `x4` por referência
+hierárquica ao write-back; na netlist (`GATE_LEVEL`), o critério é o laço de
+PASS, só alcançável por `all_good` (`li x4, 0`), mais a cópia de memória na
+DMEM. Só a exportação ChipInventor/FPGA (`tools/build_chipinventor_blocks.py`)
+acrescenta `wb_we_dbg_o`/`wb_rd_dbg_o`/`wb_data_dbg_o` para o monitor de LEDs.
+
+**Verificação:** `tb_crc_unit` com os vetores oficiais e 20000 entradas contra
+uma referência bit a bit; ISS com Xicrc, loads da IMEM e parada em `j .`;
+diferencial aleatório agora com CRCB/CRCH/CRCW; `tb_firmware_official`:
+laço de PASS (`0x004003EC`), `x4 = 0`, 250 instruções, 967 ciclos. Controle
+negativo: com o `crc_unit` anterior o firmware termina em `_error`
+(`0x004003F4`, `x4 = 0xFFFFFFFF`) na instrução 175.
+
+**Consequência:** as rodadas OpenLane/GLS existentes são de antes desta
+mudança no `crc_unit`; precisam ser refeitas para o GDS final da Fase 2.
+
+## ADR-021 — Espelho de build no D: e sem espaço no caminho
+
+**Contexto:** no Windows, o Docker Desktop não monta a pasta do Google Drive,
+então os scripts espelham o projeto (ADR-007) e o OpenLane monta o espelho no
+mesmo caminho em todos os containers (ADR-012). O espelho era
+`C:/tmp/championchip-build`; a regra do host (16/10/2026) proíbe temporários
+e staging no `C:`.
+
+**Decisão:** o espelho passou a ser `$CHAMPIONCHIP_MIRROR`, padrão
+`D:/ccbuild/championchip-build`, definido em `scripts/_env.sh` e usado por
+`sync_mirror.sh`, `in_env` e `run_openlane.sh`. Não fica em `D:/Claude Temp`
+porque o caminho é repassado sem aspas a scripts TCL/Yosys dentro do
+OpenLane, e um espaço quebra o fluxo.
+
+## ADR-022 — Rodada física da Fase 2 retomada do roteamento global
+
+**Contexto:** a rodada `fase2` (`config_final.json`, RTL com o CRC da
+ADR-020) terminou o DRC com **1 violação real**, igual no Magic e no
+KLayout: `met3.6` (área mínima de Metal3 < 0,24 µm²) em (192,5; 579,7) µm.
+É um "U" curto de met3 na rede `net1336`, entre uma via M2M3 e uma via M3M4,
+criado pelo roteador detalhado (o TritonRoute fechou com 0 DRC). Placement,
+CTS e timing até a etapa 37 estavam limpos.
+
+**Decisão:** `openlane/config/config_fase2.json` = `config_final.json` +
+`GRT_ADJUSTMENT: 0.25` (padrão 0,3): guias de roteamento global um pouco
+mais folgadas, o que muda o roteamento sem tocar em síntese, floorplan,
+placement nem CTS. Em vez de refazer as 2 h do fluxo, o run foi retomado da
+etapa `OpenROAD.GlobalRouting` com o estado de saída da etapa 37
+(`OL_EXTRA="--from ... --with-initial-state ..."` em `run_openlane.sh`).
+Como o parâmetro só age do roteamento global em diante, o resultado é o
+mesmo de uma rodada completa com `config_fase2.json`.
+
+**Resultado (`docs/evidence/openlane/run_fase2/`):** DRC 0 (Magic e
+KLayout), LVS 0, XOR 0; setup +3,18 ns no pior corner (`max_ss_100C_1v60`),
+hold +0,12 ns (`min_ff_n40C_1v95`), nenhum caminho violando nos 9 corners;
+die de 0,661 mm², 34.502 células, utilização de 36,5 %. A imagem do layout
+vem da etapa `KLayout.Render`, rodada sozinha por um fluxo de uma etapa
+(`meta.flow`) sobre o estado final.

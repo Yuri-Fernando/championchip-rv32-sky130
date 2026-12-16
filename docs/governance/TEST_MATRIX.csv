@@ -43,6 +43,6 @@ num,categoria,instrucao,testbench,status,evidencia
 42,Zmmul,MULH,tb_isa_zmmul.sv,PASS,docs/evidence/logs/regression_latest.log
 43,Zmmul,MULHSU,tb_isa_zmmul.sv,PASS,docs/evidence/logs/regression_latest.log
 44,Zmmul,MULHU,tb_isa_zmmul.sv,PASS,docs/evidence/logs/regression_latest.log
-45,Xicrc,CRCB,tb_crc_unit.sv,BLOCKED-XICRC (estrutural apenas; sem oraculo oficial),docs/evidence/logs/regression_latest.log
-46,Xicrc,CRCH,tb_crc_unit.sv,BLOCKED-XICRC (estrutural apenas; sem oraculo oficial),docs/evidence/logs/regression_latest.log
-47,Xicrc,CRCW,tb_crc_unit.sv,BLOCKED-XICRC (estrutural apenas; sem oraculo oficial),docs/evidence/logs/regression_latest.log
+45,Xicrc,CRCB,tb_crc_unit.sv + tb_firmware_official.sv + tb_random.sv,PASS (vetor oficial 0x1E82; ISS),docs/evidence/logs/firmware_official.log
+46,Xicrc,CRCH,tb_crc_unit.sv + tb_firmware_official.sv + tb_random.sv,PASS (vetor oficial 0x1E82; ISS),docs/evidence/logs/firmware_official.log
+47,Xicrc,CRCW,tb_crc_unit.sv + tb_firmware_official.sv + tb_random.sv,PASS (vetor oficial 0x1E82; ISS),docs/evidence/logs/firmware_official.log

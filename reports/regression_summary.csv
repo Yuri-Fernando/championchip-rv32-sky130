@@ -12,4 +12,5 @@ isa,tb_isa_mem_upper_sys,PASS
 isa,tb_isa_branch_jump,PASS
 isa,tb_isa_zmmul,PASS
 firmware,smoke_test,PASS
+firmware,official,PASS
 random,20 programas x 200 instr,PASS

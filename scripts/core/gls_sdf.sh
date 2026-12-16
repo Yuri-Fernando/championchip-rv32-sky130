@@ -60,6 +60,12 @@ iverilog $GL -DRESULT_WORD_OFFSET=$OFF -o "$B/fw.vvp" $TS tb/firmware/tb_firmwar
   || { echo "ERRO de compilacao (firmware)"; tail -20 "$B/fw.clog"; exit 1; }
 iverilog $GL -o "$B/random.vvp" $TS tb/random/tb_random.sv $GLSRC > "$B/random.clog" 2>&1 \
   || { echo "ERRO de compilacao (random)"; tail -20 "$B/random.clog"; exit 1; }
+OFFICIAL=0
+if [ -f firmware/official/firmware.hex ]; then
+  iverilog $GL -DGATE_LEVEL -o "$B/fw_official.vvp" $TS tb/firmware/tb_firmware_official.sv $GLSRC \
+    > "$B/fw_official.clog" 2>&1 || { echo "ERRO de compilacao (firmware oficial)"; tail -20 "$B/fw_official.clog"; exit 1; }
+  OFFICIAL=1
+fi
 
 # um corner por processo (os corners sao independentes); resultados em
 # $B/<corner>.csv, agregados no fim na ordem de $CORNERS
@@ -70,6 +76,11 @@ run_corner() {
   vvp -n "$B/fw.vvp" "+SDF=$SDF" > "$B/fw_$c.log" 2>&1
   if grep -q "=== tb_firmware_smoke: PASS" "$B/fw_$c.log"; then echo "PASS  sdf/$c/firmware"; echo "$c,firmware,PASS" >> "$out"
   else echo "FAIL  sdf/$c/firmware"; tail -12 "$B/fw_$c.log"; echo "$c,firmware,FAIL" >> "$out"; fi
+  if [ "$OFFICIAL" = 1 ]; then
+    vvp -n "$B/fw_official.vvp" "+SDF=$SDF" > "$B/fw_official_$c.log" 2>&1
+    if grep -q "=== tb_firmware_official: PASS" "$B/fw_official_$c.log"; then echo "PASS  sdf/$c/firmware_oficial"; echo "$c,firmware oficial,PASS" >> "$out"
+    else echo "FAIL  sdf/$c/firmware_oficial"; tail -12 "$B/fw_official_$c.log"; echo "$c,firmware oficial,FAIL" >> "$out"; fi
+  fi
   for s in $(seq 1 "$N_SEEDS"); do
     vvp -n "$B/random.vvp" "+SDF=$SDF" "+PROG=build/random/prog_$s.hex" "+EXP=build/random/expected_$s.hex" > "$B/random_${c}_$s.log" 2>&1
     if grep -q ": PASS" "$B/random_${c}_$s.log"; then PASSED=$((PASSED + 1)); else tail -6 "$B/random_${c}_$s.log"; fi

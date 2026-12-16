@@ -1,0 +1,10 @@
+WARNING: rtl/memory/imem.sv:32: $readmemh(firmware/official/firmware.hex): Not enough words in the file for the requested range [0:4095].
+[INFO] fim em pc=004003ec apos 967 ciclos / 250 buscas
+[ pass ] firmware chegou ao laco final (j .)
+[ pass ] nenhuma instrucao ilegal executada
+[ pass ] laco final e o de PASS (0x004003EC), nao o de _error
+[INFO] netlist: x4 nao e observavel; PASS pelo laco de all_good (li x4, 0)
+[ pass ] dest_data = 11111111/22222222/33333333
+[ pass ] test_ram[0] = 12345678 (SW)
+=== tb_firmware_official: PASS ===
+tb/firmware/tb_firmware_official.sv:116: $finish called at 29070000 (1ps)

@@ -1,82 +1,65 @@
 // =============================================================================
 // crc_unit.sv - Unidade CRCB/CRCH/CRCW (extensao custom Xicrc).
 //
-// *** STATUS: BLOCKED-XICRC ***  (ver SPEC_GAPS.md item SG-01 e DECISIONS.md)
+// Semantica fechada pelo firmware oficial da Fase 2 (CCX_Brasil_Edition_
+// Firmware_Stage_2, secao _rvbl2_crc_test; ver SPEC_GAPS.md SG-01 e ADR-020):
+//   - `crcb rd, rs1, rs2`: rs1 = DADO, rs2[15:0] = estado atual do CRC;
+//   - rd = novo estado, 16 bits estendidos com zeros;
+//   - CRC-16/CCITT-FALSE: polinomio 0x1021, MSB primeiro, sem reflexao e sem
+//     XOR final (o firmware encadeia o estado e parte de 0xFFFF);
+//   - o byte MAIS significativo do dado e processado primeiro: CRCH 0x1234
+//     processa 0x12 e depois 0x34; CRCW 0x12345678 processa 12, 34, 56, 78.
+// Vetor oficial: estado 0xFFFF + bytes 12 34 56 78 90 AB CD EF = 0x1E82,
+// por CRCB (8 bytes), CRCH (4 meias palavras) ou CRCW (2 palavras).
 //
-// O que o Block Guide DEFINE e esta implementado aqui:
-//   - CRC-16 calculado dentro do nucleo, sem latencia (combinacional);
-//   - tres blocos, cada um com uma parte das entradas (8, 16 ou 32 bits), e
-//     um multiplexador que escolhe o resultado pelo sinal de selecao da
-//     unidade de controle (Tabela 11: 0 = CRCB, 1 = CRCH, 2 = CRCW);
-//   - rd = CRCx(rs1, rs2)[15:0] (resultado de 16 bits, estendido com zeros).
-//
-// O que o guia NAO define (lacuna SG-01, nao preenchida por suposicao):
-// polinomio, valor inicial, reflexao de entrada/saida, XOR final e qual
-// operando e o estado do CRC e qual e o dado. Os parametros abaixo sao
-// PLACEHOLDERS, trocaveis sem mudar a estrutura. Ate o material oficial:
-//   - os valores numericos NAO devem ser tratados como corretos;
-//   - crc_blocked_o fica permanentemente em 1'b1;
-//   - nenhum teste depende do valor numerico (TEST_MATRIX.csv, linhas 45-47).
-//
-// Convencao assumida (NAO CONFIRMADA): rs1_i[15:0] = estado atual do CRC,
-// rs2_i = dado de entrada (byte/half/word nos bits menos significativos,
-// little-endian), resultado = novo estado do CRC.
+// Estrutura do Block Guide (secao 3.1): CRC-16 combinacional, sem latencia;
+// tres blocos, cada um com uma parte da entrada (8, 16 ou 32 bits), e um
+// multiplexador que escolhe o resultado pela Tabela 11 (0 = CRCB, 1 = CRCH,
+// 2 = CRCW). Cada bloco e uma cadeia de crc16_byte (1, 2 ou 4 bytes).
 // =============================================================================
 `include "rv32_defs.vh"
 
-module crc_unit #(
-    parameter [15:0] POLY   = 16'h1021, // placeholder (CRC-16/CCITT) - NAO OFICIAL
-    parameter        REFIN  = 1'b0,     // placeholder - NAO OFICIAL
-    parameter        REFOUT = 1'b0,     // placeholder - NAO OFICIAL
-    parameter [15:0] XOROUT = 16'h0000  // placeholder - NAO OFICIAL
-) (
-    input  logic [31:0] rs1_i,      // estado do CRC (assumido)
-    input  logic [31:0] rs2_i,      // dado de entrada (assumido)
+// Um byte de CRC-16 (0x1021, MSB primeiro) em forma compacta de XORs; igual
+// aos 8 passos bit a bit para todos os 2^24 pares estado/byte.
+module crc16_byte (
+    input  logic [15:0] crc_i,
+    input  logic [7:0]  data_i,
+    output logic [15:0] crc_o
+);
+    logic [7:0] t, x;
+    assign t     = crc_i[15:8] ^ data_i;
+    assign x     = t ^ {4'd0, t[7:4]};
+    assign crc_o = {crc_i[7:0], 8'h00} ^ {x[3:0], 12'd0} ^ {3'd0, x, 5'd0} ^ {8'd0, x};
+endmodule
+
+module crc_unit (
+    input  logic [31:0] rs1_i,      // dado (byte/meia palavra/palavra)
+    input  logic [31:0] rs2_i,      // estado atual do CRC em [15:0]
     input  logic [3:0]  crc_sel_i,  // `CRC_CRCB / `CRC_CRCH / `CRC_CRCW (Tabela 11)
     output logic [31:0] result_o,
     output logic         crc_blocked_o
 );
 
-    assign crc_blocked_o = 1'b1; // NUNCA remover sem vetor oficial fechado (SG-01)
+    // Parametros oficiais publicados: a unidade nao esta mais bloqueada.
+    assign crc_blocked_o = 1'b0;
 
-    function automatic [7:0] bitrev8(input [7:0] din);
-        integer k;
-        begin
-            for (k = 0; k < 8; k = k + 1) bitrev8[k] = din[7-k];
-        end
-    endfunction
-
-    function automatic [15:0] bitrev16(input [15:0] din);
-        integer k;
-        begin
-            for (k = 0; k < 16; k = k + 1) bitrev16[k] = din[15-k];
-        end
-    endfunction
-
-    // CRC-16 bit-serial (MSB primeiro) sobre nbytes do dado
-    function automatic [15:0] crc16_update(input [15:0] crc_in, input [31:0] data_in, input integer nbytes);
-        reg [15:0] crc;
-        reg [7:0]  byte_in;
-        integer i, b;
-        begin
-            crc = crc_in;
-            for (b = 0; b < nbytes; b = b + 1) begin
-                byte_in = REFIN ? bitrev8(data_in[b*8 +: 8]) : data_in[b*8 +: 8];
-                crc = crc ^ {byte_in, 8'h00};
-                for (i = 0; i < 8; i = i + 1) begin
-                    if (crc[15]) crc = (crc << 1) ^ POLY;
-                    else         crc = crc << 1;
-                end
-            end
-            crc16_update = (REFOUT ? bitrev16(crc) : crc) ^ XOROUT;
-        end
-    endfunction
-
-    // ---- Tres blocos: entrada de 8, 16 e 32 bits -----------------------------
+    logic [15:0] state;
     logic [15:0] crc_b, crc_h, crc_w;
-    assign crc_b = crc16_update(rs1_i[15:0], {24'd0, rs2_i[7:0]},  1);
-    assign crc_h = crc16_update(rs1_i[15:0], {16'd0, rs2_i[15:0]}, 2);
-    assign crc_w = crc16_update(rs1_i[15:0], rs2_i,                4);
+    logic [15:0] h1, w3, w2, w1;
+    assign state = rs2_i[15:0];
+
+    // ---- Bloco CRCB: 8 bits --------------------------------------------------
+    crc16_byte u_b0 (.crc_i(state), .data_i(rs1_i[7:0]),   .crc_o(crc_b));
+
+    // ---- Bloco CRCH: 16 bits, byte alto primeiro ------------------------------
+    crc16_byte u_h1 (.crc_i(state), .data_i(rs1_i[15:8]),  .crc_o(h1));
+    crc16_byte u_h0 (.crc_i(h1),    .data_i(rs1_i[7:0]),   .crc_o(crc_h));
+
+    // ---- Bloco CRCW: 32 bits, byte mais significativo primeiro ----------------
+    crc16_byte u_w3 (.crc_i(state), .data_i(rs1_i[31:24]), .crc_o(w3));
+    crc16_byte u_w2 (.crc_i(w3),    .data_i(rs1_i[23:16]), .crc_o(w2));
+    crc16_byte u_w1 (.crc_i(w2),    .data_i(rs1_i[15:8]),  .crc_o(w1));
+    crc16_byte u_w0 (.crc_i(w1),    .data_i(rs1_i[7:0]),   .crc_o(crc_w));
 
     // ---- Multiplexador de saida (Tabela 11) ------------------------------------
     always_comb begin

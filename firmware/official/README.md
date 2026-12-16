@@ -1,23 +1,39 @@
-# firmware/official — ponto de entrada do firmware oficial da competição
+# firmware/official — firmware oficial de validação da Fase 2
 
-Esta pasta está reservada para o **firmware de referência da ChampionCHIP**
-(requisito R7 do guia: "waveform e logs provando execução até o final do
-firmware oficial").
+Fonte: [`CCX_Brasil_Edition_Firmware_Stage_2`](https://github.com/championchip-experience-community/CCX_Brasil_Edition_Firmware_Stage_2),
+commit `edc7d59` (26/10/2026). O `firmware.s` é marcado como
+*confidencial* pelo dono, então **nada desta pasta além deste README é
+versionado** (ver `.gitignore`). Para obter os arquivos:
 
-**Status:** o firmware oficial ainda não foi disponibilizado — ver
-[`docs/governance/SPEC_GAPS.md`](../../docs/governance/SPEC_GAPS.md), item **SG-05**.
+```bash
+py -3.10 tools/fetch_official_firmware.py
+```
 
-Enquanto isso, a cadeia completa (GCC RISC-V → ELF → hex → simulação → execução)
-está comprovada com o firmware autoral em [`../smoke/`](../smoke/), que roda
-com sucesso tanto sobre o RTL quanto sobre a netlist gate-level pós-layout.
+O script baixa `firmware.s`, `firmware.txt` e o README oficial
+(`README_oficial.md`) do commit fixo, confere que a imagem é contínua a partir
+de `0x00400000` e que há `j .` nos endereços de término, e grava
+`firmware.hex` (uma palavra por linha) e `SOURCE.json` (hashes e commit).
 
-## Como integrar quando o firmware chegar
+## O que o firmware faz
 
-1. Copiar os fontes para esta pasta.
-2. Conferir o linker script oficial contra `firmware/linker/link.ld`
-   (IMEM em `0x0040_0000`, DMEM em `0x1001_0000`).
-3. Compilar com `-march=rv32im -mabi=ilp32` (sem `c`: o core não decodifica
-   instruções comprimidas).
-4. Adaptar `scripts/core/firmware.sh` para o novo ELF e o critério de término
-   (assinatura em memória, `ecall`/`ebreak`, ou escrita em endereço de MMIO).
-5. Rodar `bash scripts/run_firmware_sim.sh` e `bash scripts/run_gls.sh`.
+259 palavras: `.text` de `0x00400000` a `0x004003F4` e `.rodata` em
+`0x004003F8` (dentro da IMEM; o firmware lê essas constantes com `lw`).
+`.bss` em `0x10010000` (DMEM). Testa ALU, shifts, comparações, loads/stores
+de 8/16/32 bits, desvios, JAL/JALR, x0, Zmmul, Xicrc (vetor `0x1E82`), CRC de
+dados lidos da IMEM, aritmética integrada e cópia de memória.
+
+**Término:** grava o resultado em `x4` e fica em `j .`:
+
+| Resultado | `x4` | PC do laço |
+|---|---|---|
+| PASS | `0x00000000` | `0x004003EC` |
+| FAIL | `0xFFFFFFFF` | `0x004003F4` |
+
+## Onde é usado
+
+- `tb/firmware/tb_firmware_official.sv` — regressão (`scripts/core/regression.sh`
+  e `scripts/core/regression_questa.sh`): exige o laço de PASS e `x4 = 0`.
+- `tools/iss/rv32_iss.py` — o modelo de referência executa o mesmo firmware
+  até `0x004003EC` com `x4 = 0` em 250 instruções.
+- `tools/build_chipinventor_blocks.py` — embute o firmware nos blocos
+  `08_imem`, `13_soc_top` e `14_top_fpga` da ChipInventor.

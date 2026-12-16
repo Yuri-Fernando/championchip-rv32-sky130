@@ -42,6 +42,16 @@ vvp -n "$B/fw_gl.vvp" > "$B/fw.log" 2>&1
 if grep -q "=== tb_firmware_smoke: PASS" "$B/fw.log"; then echo "PASS  gl/firmware"; echo "firmware,PASS" >> "$SUM"
 else echo "FAIL  gl/firmware"; tail -15 "$B/fw.log"; echo "firmware,FAIL" >> "$SUM"; FAIL=1; fi
 
+echo "==== GL 1b. firmware OFICIAL da Fase 2 sobre a netlist ===="
+if [ -f firmware/official/firmware.hex ]; then
+  iverilog $GL -DGATE_LEVEL -Itb/common -o "$B/fw_official_gl.vvp" tb/firmware/tb_firmware_official.sv $GLSRC     > "$B/fw_official.clog" 2>&1
+  vvp -n "$B/fw_official_gl.vvp" > "$B/fw_official.log" 2>&1
+  if grep -q "=== tb_firmware_official: PASS" "$B/fw_official.log"; then echo "PASS  gl/firmware_oficial"; echo "firmware oficial,PASS" >> "$SUM"
+  else echo "FAIL  gl/firmware_oficial"; tail -15 "$B/fw_official.log"; echo "firmware oficial,FAIL" >> "$SUM"; FAIL=1; fi
+else
+  echo "SKIP  gl/firmware_oficial (rode tools/fetch_official_firmware.py)"; echo "firmware oficial,SKIP" >> "$SUM"
+fi
+
 echo "==== GL 2. diferencial randomizado sobre a netlist ($N_SEEDS programas) ===="
 if [ ! -f build/random/prog_1.hex ]; then
   python3 tools/iss/gen_random_program.py --seeds $(seq 1 "$N_SEEDS") --outdir build/random > /dev/null

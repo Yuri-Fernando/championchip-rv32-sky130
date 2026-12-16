@@ -11,8 +11,8 @@
 #   from copia artefatos gerados (evidencias/reports/runs) de volta ao projeto
 # =============================================================================
 set -e
-PROJDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MIRROR="/c/tmp/championchip-build"
+source "$(dirname "${BASH_SOURCE[0]}")/_env.sh"
+MIRROR="$MIRROR_POSIX"
 DIR="${1:-to}"
 
 mkdir -p "$MIRROR"

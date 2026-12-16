@@ -1,5 +1,5 @@
 {
-  "generated": "2026-09-26",
+  "generated": "2026-10-28",
   "project": {
     "name": "RV32I_Zmmul_Xicrc",
     "competition": "ChampionCHIP eXperience - Fase 2",
@@ -12,10 +12,10 @@
   },
   "isa": {
     "total": 47,
-    "closed": 44,
+    "closed": 47,
     "rv32i": 40,
     "zmmul": 4,
-    "xicrc_blocked": 3,
+    "xicrc_blocked": 0,
     "matrix": [
       {
         "num": "1",
@@ -373,25 +373,25 @@
         "num": "45",
         "categoria": "Xicrc",
         "instrucao": "CRCB",
-        "testbench": "tb_crc_unit.sv",
-        "status": "BLOCKED-XICRC (estrutural apenas; sem oraculo oficial)",
-        "evidencia": "docs/evidence/logs/regression_latest.log"
+        "testbench": "tb_crc_unit.sv + tb_firmware_official.sv + tb_random.sv",
+        "status": "PASS (vetor oficial 0x1E82; ISS)",
+        "evidencia": "docs/evidence/logs/firmware_official.log"
       },
       {
         "num": "46",
         "categoria": "Xicrc",
         "instrucao": "CRCH",
-        "testbench": "tb_crc_unit.sv",
-        "status": "BLOCKED-XICRC (estrutural apenas; sem oraculo oficial)",
-        "evidencia": "docs/evidence/logs/regression_latest.log"
+        "testbench": "tb_crc_unit.sv + tb_firmware_official.sv + tb_random.sv",
+        "status": "PASS (vetor oficial 0x1E82; ISS)",
+        "evidencia": "docs/evidence/logs/firmware_official.log"
       },
       {
         "num": "47",
         "categoria": "Xicrc",
         "instrucao": "CRCW",
-        "testbench": "tb_crc_unit.sv",
-        "status": "BLOCKED-XICRC (estrutural apenas; sem oraculo oficial)",
-        "evidencia": "docs/evidence/logs/regression_latest.log"
+        "testbench": "tb_crc_unit.sv + tb_firmware_official.sv + tb_random.sv",
+        "status": "PASS (vetor oficial 0x1E82; ISS)",
+        "evidencia": "docs/evidence/logs/firmware_official.log"
       }
     ]
   },
@@ -463,12 +463,17 @@
         "status": "PASS"
       },
       {
+        "suite": "firmware",
+        "teste": "official",
+        "status": "PASS"
+      },
+      {
         "suite": "random",
         "teste": "20 programas x 200 instr",
         "status": "PASS"
       }
     ],
-    "regression_pass": 14,
+    "regression_pass": 15,
     "mutation": [
       {
         "mutante": "ALU: SRA vira SRL",
@@ -569,6 +574,10 @@
         "status": "PASS"
       },
       {
+        "teste": "firmware oficial",
+        "status": "PASS"
+      },
+      {
         "teste": "random 10 programas",
         "status": "PASS"
       }
@@ -581,7 +590,12 @@
       },
       {
         "corner": "max_ss_100C_1v60",
-        "teste": "random 3 programas",
+        "teste": "firmware oficial",
+        "status": "PASS"
+      },
+      {
+        "corner": "max_ss_100C_1v60",
+        "teste": "random 10 programas",
         "status": "PASS"
       },
       {
@@ -591,7 +605,12 @@
       },
       {
         "corner": "min_ff_n40C_1v95",
-        "teste": "random 3 programas",
+        "teste": "firmware oficial",
+        "status": "PASS"
+      },
+      {
+        "corner": "min_ff_n40C_1v95",
+        "teste": "random 10 programas",
         "status": "PASS"
       },
       {
@@ -601,7 +620,12 @@
       },
       {
         "corner": "nom_tt_025C_1v80",
-        "teste": "random 3 programas",
+        "teste": "firmware oficial",
+        "status": "PASS"
+      },
+      {
+        "corner": "nom_tt_025C_1v80",
+        "teste": "random 10 programas",
         "status": "PASS"
       },
       {
@@ -613,163 +637,175 @@
     "random_coverage": [
       {
         "instrucao": "ADDI",
-        "execucoes": 387
+        "execucoes": 383
       },
       {
         "instrucao": "BNE",
-        "execucoes": 270
+        "execucoes": 273
       },
       {
         "instrucao": "SW",
-        "execucoes": 250
+        "execucoes": 242
       },
       {
         "instrucao": "SB",
-        "execucoes": 129
-      },
-      {
-        "instrucao": "SH",
-        "execucoes": 126
+        "execucoes": 116
       },
       {
         "instrucao": "LB",
+        "execucoes": 115
+      },
+      {
+        "instrucao": "SH",
         "execucoes": 114
       },
       {
-        "instrucao": "JAL",
-        "execucoes": 105
+        "instrucao": "LH",
+        "execucoes": 102
       },
       {
-        "instrucao": "XOR",
-        "execucoes": 101
+        "instrucao": "JAL",
+        "execucoes": 100
       },
       {
         "instrucao": "SLTI",
-        "execucoes": 97
-      },
-      {
-        "instrucao": "LBU",
-        "execucoes": 95
-      },
-      {
-        "instrucao": "ORI",
-        "execucoes": 92
-      },
-      {
-        "instrucao": "SLTIU",
-        "execucoes": 89
+        "execucoes": 100
       },
       {
         "instrucao": "LHU",
-        "execucoes": 86
+        "execucoes": 92
       },
       {
-        "instrucao": "LH",
-        "execucoes": 86
+        "instrucao": "ORI",
+        "execucoes": 87
       },
       {
-        "instrucao": "LW",
-        "execucoes": 80
+        "instrucao": "XOR",
+        "execucoes": 87
+      },
+      {
+        "instrucao": "LBU",
+        "execucoes": 83
       },
       {
         "instrucao": "LUI",
-        "execucoes": 79
-      },
-      {
-        "instrucao": "ADD",
-        "execucoes": 75
-      },
-      {
-        "instrucao": "XORI",
-        "execucoes": 71
+        "execucoes": 80
       },
       {
         "instrucao": "ANDI",
-        "execucoes": 71
-      },
-      {
-        "instrucao": "OR",
-        "execucoes": 68
-      },
-      {
-        "instrucao": "MULHSU",
-        "execucoes": 68
-      },
-      {
-        "instrucao": "SRLI",
-        "execucoes": 66
-      },
-      {
-        "instrucao": "MULH",
-        "execucoes": 66
+        "execucoes": 79
       },
       {
         "instrucao": "SLL",
-        "execucoes": 65
+        "execucoes": 78
+      },
+      {
+        "instrucao": "XORI",
+        "execucoes": 75
+      },
+      {
+        "instrucao": "SLTIU",
+        "execucoes": 73
+      },
+      {
+        "instrucao": "LW",
+        "execucoes": 72
       },
       {
         "instrucao": "SRL",
-        "execucoes": 63
+        "execucoes": 68
       },
       {
-        "instrucao": "AND",
-        "execucoes": 63
-      },
-      {
-        "instrucao": "SRAI",
-        "execucoes": 63
+        "instrucao": "ADD",
+        "execucoes": 67
       },
       {
         "instrucao": "SLLI",
-        "execucoes": 61
-      },
-      {
-        "instrucao": "MULHU",
-        "execucoes": 59
-      },
-      {
-        "instrucao": "SLTU",
-        "execucoes": 59
+        "execucoes": 62
       },
       {
         "instrucao": "BEQ",
+        "execucoes": 61
+      },
+      {
+        "instrucao": "AND",
+        "execucoes": 61
+      },
+      {
+        "instrucao": "SLTU",
+        "execucoes": 61
+      },
+      {
+        "instrucao": "SRLI",
         "execucoes": 58
       },
       {
-        "instrucao": "BLT",
+        "instrucao": "CRCW",
+        "execucoes": 58
+      },
+      {
+        "instrucao": "OR",
         "execucoes": 57
       },
       {
-        "instrucao": "AUIPC",
+        "instrucao": "SRA",
+        "execucoes": 57
+      },
+      {
+        "instrucao": "CRCB",
         "execucoes": 56
       },
       {
-        "instrucao": "MUL",
+        "instrucao": "MULH",
         "execucoes": 55
       },
       {
-        "instrucao": "BGE",
-        "execucoes": 55
-      },
-      {
-        "instrucao": "SRA",
-        "execucoes": 54
-      },
-      {
-        "instrucao": "BGEU",
+        "instrucao": "MULHU",
         "execucoes": 53
       },
       {
-        "instrucao": "SLT",
-        "execucoes": 52
+        "instrucao": "AUIPC",
+        "execucoes": 53
+      },
+      {
+        "instrucao": "MUL",
+        "execucoes": 53
+      },
+      {
+        "instrucao": "MULHSU",
+        "execucoes": 53
       },
       {
         "instrucao": "BLTU",
+        "execucoes": 51
+      },
+      {
+        "instrucao": "SLT",
+        "execucoes": 51
+      },
+      {
+        "instrucao": "CRCH",
         "execucoes": 50
       },
       {
-        "instrucao": "SUB",
+        "instrucao": "BLT",
         "execucoes": 50
+      },
+      {
+        "instrucao": "BGEU",
+        "execucoes": 49
+      },
+      {
+        "instrucao": "BGE",
+        "execucoes": 48
+      },
+      {
+        "instrucao": "SRAI",
+        "execucoes": 48
+      },
+      {
+        "instrucao": "SUB",
+        "execucoes": 47
       }
     ]
   },
@@ -1066,6 +1102,181 @@
         "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 40,
         "HEURISTIC_ANTENNA_THRESHOLD": 400
       }
+    },
+    {
+      "label": "v12",
+      "dir": "docs/evidence/openlane/run_v12",
+      "clock_period_ns": 30.0,
+      "clock_mhz": 33.3,
+      "fmax_mhz_worst_corner": 38.1,
+      "setup_worst_slack_ns": 3.7577053643424554,
+      "setup_violations": 0,
+      "core_util_pct": 35,
+      "setup_ws_by_corner": {
+        "nom_tt_025C_1v80": 17.124467661922424,
+        "min_tt_025C_1v80": 17.400803068745343,
+        "max_tt_025C_1v80": 16.832558934248038,
+        "nom_ss_100C_1v60": 4.302601063882346,
+        "min_ss_100C_1v60": 4.8258891582166665,
+        "max_ss_100C_1v60": 3.7577053643424554,
+        "nom_ff_n40C_1v95": 20.196518806789992,
+        "min_ff_n40C_1v95": 20.340394833066306,
+        "max_ff_n40C_1v95": 20.06053335781745
+      },
+      "hold_worst_slack_ns": 0.11721834945580752,
+      "setup_tns": 0,
+      "hold_tns": 0,
+      "drc_klayout": 0,
+      "drc_magic": 0,
+      "lvs_errors": 0,
+      "antenna_violations": 19,
+      "max_slew_violations": 305,
+      "max_cap_violations": 11,
+      "max_fanout_violations": 240,
+      "sdc": "signoff.sdc",
+      "sdc_complete": true,
+      "slew_limit_ns": 0.75,
+      "antenna_diodes": 1797,
+      "core_area_um2": 628071,
+      "die_area_um2": 655982,
+      "die_w_um": 804.585,
+      "die_h_um": 815.305,
+      "stdcell_area_um2": 233613,
+      "utilization": 0.371953,
+      "instances": 34841,
+      "power_total_w": 0.014639219269156456,
+      "wirelength_um": 1021001,
+      "config": {
+        "DESIGN_NAME": "rv32_core",
+        "CLOCK_PORT": "clk_i",
+        "CLOCK_NET": "clk_i",
+        "CLOCK_PERIOD": 30,
+        "FP_SIZING": "relative",
+        "FP_CORE_UTIL": 35,
+        "PL_TARGET_DENSITY_PCT": 45,
+        "PDK": "sky130A",
+        "STD_CELL_LIBRARY": "sky130_fd_sc_hd",
+        "SYNTH_STRATEGY": "AREA 0",
+        "RUN_HEURISTIC_DIODE_INSERTION": true,
+        "RUN_ANTENNA_REPAIR": true,
+        "RUN_POST_GRT_DESIGN_REPAIR": true,
+        "RUN_POST_GRT_RESIZER_TIMING": true,
+        "GRT_ANTENNA_ITERS": 10,
+        "GRT_ANTENNA_MARGIN": 30,
+        "DIODE_ON_PORTS": "both",
+        "RSZ_CORNERS": [
+          "nom_tt_025C_1v80",
+          "min_tt_025C_1v80",
+          "max_tt_025C_1v80",
+          "nom_ss_100C_1v60",
+          "min_ss_100C_1v60",
+          "max_ss_100C_1v60",
+          "nom_ff_n40C_1v95",
+          "min_ff_n40C_1v95",
+          "max_ff_n40C_1v95"
+        ],
+        "CTS_CORNERS": [
+          "nom_tt_025C_1v80",
+          "nom_ss_100C_1v60",
+          "max_ss_100C_1v60",
+          "nom_ff_n40C_1v95"
+        ],
+        "PNR_SDC_FILE": "dir::../constraints/signoff.sdc",
+        "SIGNOFF_SDC_FILE": "dir::../constraints/signoff.sdc",
+        "DESIGN_REPAIR_MAX_SLEW_PCT": 40,
+        "DESIGN_REPAIR_MAX_CAP_PCT": 40,
+        "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 40,
+        "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 40,
+        "HEURISTIC_ANTENNA_THRESHOLD": 400
+      }
+    },
+    {
+      "label": "fase2",
+      "dir": "docs/evidence/openlane/run_fase2",
+      "clock_period_ns": 30.0,
+      "clock_mhz": 33.3,
+      "fmax_mhz_worst_corner": 37.3,
+      "setup_worst_slack_ns": 3.1780641240412253,
+      "setup_violations": 0,
+      "core_util_pct": 35,
+      "setup_ws_by_corner": {
+        "nom_tt_025C_1v80": 17.23079327990866,
+        "min_tt_025C_1v80": 17.43149318672764,
+        "max_tt_025C_1v80": 17.023778424347014,
+        "nom_ss_100C_1v60": 3.567578333730608,
+        "min_ss_100C_1v60": 3.9615654100681024,
+        "max_ss_100C_1v60": 3.1780641240412253,
+        "nom_ff_n40C_1v95": 19.653925265779073,
+        "min_ff_n40C_1v95": 19.87373522001679,
+        "max_ff_n40C_1v95": 19.456484973852582
+      },
+      "hold_worst_slack_ns": 0.12175538699655687,
+      "setup_tns": 0,
+      "hold_tns": 0,
+      "drc_klayout": 0,
+      "drc_magic": 0,
+      "lvs_errors": 0,
+      "antenna_violations": 15,
+      "max_slew_violations": 105,
+      "max_cap_violations": 6,
+      "max_fanout_violations": 233,
+      "sdc": "signoff.sdc",
+      "sdc_complete": true,
+      "slew_limit_ns": 0.75,
+      "antenna_diodes": 1497,
+      "core_area_um2": 632422,
+      "die_area_um2": 660908,
+      "die_w_um": 807.62,
+      "die_h_um": 818.34,
+      "stdcell_area_um2": 231112,
+      "utilization": 0.365439,
+      "instances": 34502,
+      "power_total_w": 0.009070057421922684,
+      "wirelength_um": 992888,
+      "config": {
+        "DESIGN_NAME": "rv32_core",
+        "CLOCK_PORT": "clk_i",
+        "CLOCK_NET": "clk_i",
+        "CLOCK_PERIOD": 30,
+        "FP_SIZING": "relative",
+        "FP_CORE_UTIL": 35,
+        "PL_TARGET_DENSITY_PCT": 45,
+        "PDK": "sky130A",
+        "STD_CELL_LIBRARY": "sky130_fd_sc_hd",
+        "SYNTH_STRATEGY": "AREA 0",
+        "RUN_HEURISTIC_DIODE_INSERTION": true,
+        "RUN_ANTENNA_REPAIR": true,
+        "RUN_POST_GRT_DESIGN_REPAIR": true,
+        "RUN_POST_GRT_RESIZER_TIMING": true,
+        "GRT_ANTENNA_ITERS": 10,
+        "GRT_ANTENNA_MARGIN": 30,
+        "DIODE_ON_PORTS": "both",
+        "RSZ_CORNERS": [
+          "nom_tt_025C_1v80",
+          "min_tt_025C_1v80",
+          "max_tt_025C_1v80",
+          "nom_ss_100C_1v60",
+          "min_ss_100C_1v60",
+          "max_ss_100C_1v60",
+          "nom_ff_n40C_1v95",
+          "min_ff_n40C_1v95",
+          "max_ff_n40C_1v95"
+        ],
+        "CTS_CORNERS": [
+          "nom_tt_025C_1v80",
+          "nom_ss_100C_1v60",
+          "max_ss_100C_1v60",
+          "nom_ff_n40C_1v95"
+        ],
+        "PNR_SDC_FILE": "dir::../constraints/signoff.sdc",
+        "SIGNOFF_SDC_FILE": "dir::../constraints/signoff.sdc",
+        "DESIGN_REPAIR_MAX_SLEW_PCT": 40,
+        "DESIGN_REPAIR_MAX_CAP_PCT": 40,
+        "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 40,
+        "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 40,
+        "HEURISTIC_ANTENNA_THRESHOLD": 400,
+        "GRT_ADJUSTMENT": 0.25
+      }
     }
   ],
   "sweep": [
@@ -1316,8 +1527,8 @@
     {
       "id": "SG-01",
       "title": "Semântica matemática da extensão Xicrc (CRCB/CRCH/CRCW)",
-      "status": "BLOCKED-XICRC (não fechado)",
-      "level": "blocked"
+      "status": "✅ Fechado em 2026-10-28 pelo firmware oficial da Fase 2 (ADR-020)",
+      "level": "done"
     },
     {
       "id": "SG-02",
@@ -1340,8 +1551,8 @@
     {
       "id": "SG-05",
       "title": "Firmware oficial da competição",
-      "status": "Não disponível neste repositório",
-      "level": "blocked"
+      "status": "✅ Disponível desde 2026-10-28; executa até PASS em RTL",
+      "level": "done"
     }
   ]
 }

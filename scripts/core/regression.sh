@@ -6,6 +6,8 @@
 #   1. 8 testbenches unitarios                     (tb/unit)
 #   2. 4 testbenches dirigidos por instrucao       (tb/isa, 44/47 instrucoes)
 #   3. firmware de smoke-test compilado (GCC real)  (tb/firmware)
+#      + firmware OFICIAL da Fase 2 (firmware/official, ver
+#        tools/fetch_official_firmware.py), se ja tiver sido baixado
 #   4. teste diferencial randomizado vs modelo de referencia independente
 #      (tools/iss) - N_SEEDS programas x N_INSTR instrucoes aleatorias
 #
@@ -47,6 +49,14 @@ done
 echo "==== 3. FIRMWARE (GCC RISC-V -> ELF -> hex -> simulacao) ===="
 bash scripts/core/firmware.sh > "$B/firmware.log" 2>&1
 check firmware smoke_test "$B/firmware.log"
+if [ -f firmware/official/firmware.hex ]; then
+  $IV -o "$B/tb_firmware_official.vvp" tb/firmware/tb_firmware_official.sv rtl/core/*.sv rtl/memory/*.sv     rtl/top/soc_top.sv > "$B/tb_firmware_official.clog" 2>&1
+  vvp -n "$B/tb_firmware_official.vvp" +vcd > docs/evidence/logs/firmware_official.log 2>&1
+  check firmware official docs/evidence/logs/firmware_official.log
+else
+  echo "SKIP  firmware/official (rode tools/fetch_official_firmware.py)"
+  echo "firmware,official,SKIP" >> "$SUM"
+fi
 
 echo "==== 4. DIFERENCIAL RANDOMIZADO vs modelo de referencia ($N_SEEDS x $N_INSTR instr.) ===="
 rm -rf build/random

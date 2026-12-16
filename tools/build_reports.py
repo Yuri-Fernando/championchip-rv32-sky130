@@ -97,7 +97,7 @@ def physical_runs() -> list[dict]:
             "wirelength_um": m.get("route__wirelength"),
             "config": {k: cfg[k] for k in cfg if k not in ("VERILOG_FILES", "VERILOG_INCLUDE_DIRS")},
         })
-    order = {"baseline": 0, "opt30": 1, "sem_diodos": 2, "final": 3}  # ordem cronologica das rodadas
+    order = {"baseline": 0, "opt30": 1, "sem_diodos": 2, "final": 3, "v12": 4, "fase2": 5}  # ordem cronologica das rodadas
     return sorted(runs, key=lambda r: (order.get(r["label"], 2.5), r["label"]))
 
 

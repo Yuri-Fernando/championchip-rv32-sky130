@@ -5,7 +5,7 @@
 # =============================================================================
 PY ?= python
 
-.PHONY: help build-image lint test mutation firmware gls gls-sdf openlane openlane-opt openlane-final reports dashboard notebooks all
+.PHONY: help build-image lint test mutation firmware gls gls-fase2 gls-sdf openlane openlane-opt openlane-final openlane-fase2 reports dashboard notebooks all
 
 help:
 	@echo "build-image   imagem Docker com todas as ferramentas (uma vez)"
@@ -16,8 +16,10 @@ help:
 	@echo "openlane      RTL -> GDSII baseline (40 ns, ~50 min)"
 	@echo "openlane-opt  RTL -> GDSII otimizado (30 ns, ~50 min)"
 	@echo "openlane-final RTL -> GDSII final (30 ns, SDC de sign-off completo)"
+	@echo "openlane-fase2 RTL -> GDSII da entrega da Fase 2 (final + GRT_ADJUSTMENT 0.25)"
 	@echo "gls           simulacao gate-level da netlist pos-layout"
-	@echo "gls-sdf       gate-level com atrasos reais (SDF) nos corners extremos"
+	@echo "gls-fase2     gate-level da netlist fase2 (inclui o firmware oficial)"
+	@echo "gls-sdf       gate-level com atrasos reais (SDF) nos corners extremos (fase2)"
 	@echo "reports       agrega evidencias em reports/"
 	@echo "dashboard     gera dashboard/index.html"
 	@echo "notebooks     regenera e executa os notebooks"
@@ -47,8 +49,14 @@ openlane-opt:
 openlane-final:
 	bash scripts/run_openlane.sh openlane/config/config_final.json final
 
+openlane-fase2:
+	bash scripts/run_openlane.sh openlane/config/config_fase2.json fase2
+
 gls:
 	bash scripts/run_gls.sh
+
+gls-fase2:
+	bash scripts/run_gls.sh docs/evidence/openlane/run_fase2/rv32_core.nl.v
 
 gls-sdf:
 	bash scripts/run_gls_sdf.sh

@@ -1,0 +1,22 @@
+==== 1. TESTES UNITARIOS ====
+PASS  unit/tb_alu
+PASS  unit/tb_regfile
+PASS  unit/tb_imm_gen
+PASS  unit/tb_branch_cmp
+PASS  unit/tb_mult_unit
+PASS  unit/tb_lsu
+PASS  unit/tb_address_decoder
+PASS  unit/tb_crc_unit
+==== 2. TESTES DE ISA ====
+PASS  isa/tb_isa_alu
+PASS  isa/tb_isa_mem_upper_sys
+PASS  isa/tb_isa_branch_jump
+PASS  isa/tb_isa_zmmul
+==== 3. FIRMWARE AUTORAL (smoke) ====
+PASS  firmware/smoke_test
+==== 4. FIRMWARE OFICIAL DA FASE 2 ====
+PASS  firmware/official
+==== 5. DIFERENCIAL RANDOMIZADO (20 x 200 instr., com Xicrc) ====
+cobertura do corpo aleatorio: 43 instrucoes distintas, 3678 execucoes
+random: 20/20 programas identicos ao modelo de referencia
+==== RESULTADO: TUDO PASSOU ====

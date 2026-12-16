@@ -6,9 +6,11 @@ Escrito a partir da especificacao RISC-V (e NAO a partir do RTL), para servir
 de oraculo independente nos testes diferenciais (secao 7.4 do Plano Mestre,
 mitigacao do risco R-04 "signedness em MUL/SLT/branch").
 
-Escopo: as 44 instrucoes fechadas (RV32I 40 + Zmmul 4). Xicrc NAO e modelado
-(semantica BLOCKED-XICRC, ver docs/governance/SPEC_GAPS.md SG-01) - encontrar
-uma instrucao Xicrc levanta erro.
+Escopo: as 47 instrucoes (RV32I 40 + Zmmul 4 + Xicrc 3). O Xicrc segue o
+firmware oficial da Fase 2 (SPEC_GAPS.md SG-01): rs1 = dado, rs2[15:0] = estado,
+CRC-16/CCITT-FALSE (0x1021, MSB primeiro, sem reflexao, sem XOR final), byte
+mais significativo primeiro. Loads tambem leem constantes da IMEM (.rodata do
+firmware oficial). `j .` (jal x0, 0) encerra a execucao, como no firmware oficial.
 
 Sem dependencias externas (so stdlib), para rodar igual no container, no CI e
 no host.
@@ -32,6 +34,17 @@ def sx(value: int, bits: int) -> int:
 
 def s32(v: int) -> int:
     return sx(v, 32)
+
+
+def crc16_ccitt(state: int, data: int, nbytes: int) -> int:
+    """CRC-16 0x1021 bit a bit, bytes do mais para o menos significativo."""
+    crc = state & 0xFFFF
+    for k in reversed(range(nbytes)):
+        crc ^= ((data >> (8 * k)) & 0xFF) << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) if crc & 0x8000 else (crc << 1)
+            crc &= 0xFFFF
+    return crc
 
 
 class IssError(Exception):
@@ -63,6 +76,13 @@ class RV32ISS:
         return off
 
     def load(self, addr: int, size: int, signed: bool) -> int:
+        idx = (addr - IMEM_BASE) >> 2
+        if 0 <= addr - IMEM_BASE and idx < len(self.imem):  # constante na IMEM (ROM)
+            if addr % size:
+                raise IssError(f"acesso desalinhado ({size}B) em 0x{addr:08x}")
+            word = self.imem[idx].to_bytes(4, "little")
+            val = int.from_bytes(word[addr % 4:addr % 4 + size], "little")
+            return (sx(val, 8 * size) & MASK32) if signed else val
         off = self._dmem_off(addr, size)
         val = int.from_bytes(self.dmem[off:off + size], "little")
         return (sx(val, 8 * size) & MASK32) if signed else val
@@ -132,8 +152,11 @@ class RV32ISS:
             if name is None:
                 raise IssError(f"Zmmul invalida 0x{ins:08x}")
             self.wr(rd, res)
-        elif op == 0x33 and f7 == 0x40:
-            raise IssError("Xicrc nao modelado (BLOCKED-XICRC)")
+        elif op == 0x33 and f7 == 0x40:  # Xicrc: rd = CRC(dado=rs1, estado=rs2)
+            if f3 > 2:
+                raise IssError(f"Xicrc invalida 0x{ins:08x}")
+            name, nbytes = [("CRCB", 1), ("CRCH", 2), ("CRCW", 4)][f3]
+            self.wr(rd, crc16_ccitt(b, a, nbytes))
         elif op == 0x13:  # ALU imm
             sh = rs2  # shamt = imm[4:0]
             if f3 == 1:
@@ -164,6 +187,8 @@ class RV32ISS:
             name = "JAL"
             self.wr(rd, next_pc)
             next_pc = (self.pc + imm_j) & MASK32
+            if imm_j == 0 and rd == 0:  # `j .`: fim do firmware oficial
+                self.halted = True
         elif op == 0x67:
             name = "JALR"
             target = (a + imm_i) & MASK32 & ~1
@@ -198,6 +223,6 @@ if __name__ == "__main__":
         print("uso: rv32_iss.py programa.hex")
         sys.exit(2)
     iss = RV32ISS(load_hex(sys.argv[1])).run()
-    print(f"halt apos {iss.steps} instrucoes, pc=0x{iss.pc:08x}")
+    print(f"parada apos {iss.steps} instrucoes, pc=0x{iss.pc:08x}")
     for i in range(1, 32):
         print(f"x{i:<2} = 0x{iss.x[i]:08x}")
