@@ -122,30 +122,48 @@ preenchida por suposição.
 
 ### Sistema
 
-```text
-Top-level (clk_i · rst_i)
-   ↓
-Núcleo RV32I · Zmmul · Xicrc  (multicycle, FSM de 16 estados)
-   ↓  addr · oe · we · bw[3:0] · wdata  /  rdata
-Address Decoder (roteamento MMIO, bloqueio de escrita na IMEM)
-   ├─ IMEM  0x0040_0000 – 0x007F_FFFF  ROM, leitura combinacional (até 4 MB)
-   └─ DMEM  0x1001_0000 – 0x1001_1FFF  SRAM síncrona, byte-enable (8 kB)
+```mermaid
+flowchart TB
+    top["Top-level<br/>clk_i · rst_i"] --> core["Núcleo RV32I · Zmmul · Xicrc<br/>multicycle, FSM de 16 estados"]
+    core <-->|"addr · oe · we · bw · wdata / rdata"| dec["Address Decoder<br/>roteamento MMIO"]
+    subgraph mem["Memórias"]
+        imem["IMEM · ROM<br/>até 4 MB"]
+        dmem["DMEM · SRAM síncrona<br/>8 kB"]
+    end
+    dec --> imem
+    dec --> dmem
 ```
+
+| Bloco | Faixa de endereços | Detalhe |
+|---|---|---|
+| Address Decoder | — | roteamento MMIO, bloqueio de escrita na IMEM |
+| IMEM | `0x0040_0000` – `0x007F_FFFF` | ROM, leitura combinacional (até 4 MB) |
+| DMEM | `0x1001_0000` – `0x1001_1FFF` | SRAM síncrona, byte-enable `bw[3:0]` (8 kB) |
 
 ### Microarquitetura (FSM)
 
-```text
-FETCH → DECODE ─┬─ EX_ALU ─────────────────────────── WB_ALU ─┐
-                ├─ EX_BRANCH ─────────────────────────────────┤
-                ├─ EX_JUMP ─────────────────────────── WB_ALU ─┤
-                ├─ MEM_ADDR ─┬─ MEM_READ → MEM_WAIT ── WB_MEM ─┤
-                │            └─ MEM_WRITE ─────────────────────┤
-                ├─ EX_MUL ──────────────────────────── WB_MUL ─┤
-                ├─ EX_CRC ──────────────────────────── WB_CRC ─┤
-                └─ SYSTEM (FENCE · ECALL · EBREAK) ────────────┘
-                                                         ↓
-                                                       FETCH
+```mermaid
+flowchart LR
+    fetch["FETCH"] --> decode["DECODE"]
+    decode --> exalu["EX_ALU"] --> wbalu["WB_ALU"]
+    decode --> exbr["EX_BRANCH"]
+    decode --> exj["EX_JUMP"] --> wbalu
+    decode --> madr["MEM_ADDR"]
+    madr --> mrd["MEM_READ"] --> mwait["MEM_WAIT"] --> wbmem["WB_MEM"]
+    madr --> mwr["MEM_WRITE"]
+    decode --> exmul["EX_MUL"] --> wbmul["WB_MUL"]
+    decode --> excrc["EX_CRC"] --> wbcrc["WB_CRC"]
+    decode --> sys["SYSTEM<br/>FENCE · ECALL · EBREAK"]
+    wbalu -.-> fetch
+    exbr -.-> fetch
+    wbmem -.-> fetch
+    mwr -.-> fetch
+    wbmul -.-> fetch
+    wbcrc -.-> fetch
+    sys -.-> fetch
 ```
+
+As setas tracejadas indicam o retorno ao **FETCH** ao fim de cada instrução.
 
 O estado **MEM_WAIT** existe porque o guia define a DMEM como síncrona (o dado
 de um load só chega um ciclo depois). Uma instrução de ALU leva 4 ciclos, um
@@ -184,17 +202,33 @@ Detalhes: [`docs/architecture/overview.md`](docs/architecture/overview.md).
 
 **Do RTL ao silício**
 
-```text
-RTL (SystemVerilog)
-   ↓  lint (Verilator) · regressão (Icarus) · mutação
-Síntese (Yosys)  →  Floorplan  →  Posicionamento  →  Árvore de clock
-   ↓
-Roteamento global e detalhado  →  Reparo de slew/cap/antena
-   ↓
-STA em 9 corners · DRC (KLayout + Magic) · LVS (Netgen)
-   ↓
-GDSII + netlist gate-level  →  simulação gate-level (funcional e com SDF por corner)
+```mermaid
+flowchart TB
+    rtl["RTL (SystemVerilog)"] -->|"lint · regressão · mutação"| syn["Síntese (Yosys)"]
+    subgraph pnr["Implementação física"]
+        syn --> fp["Floorplan"] --> pl["Posicionamento"] --> cts["Árvore de clock"]
+        cts --> rt["Roteamento global e detalhado"] --> fix["Reparo de slew/cap/antena"]
+    end
+    subgraph signoff["Sign-off"]
+        sta["STA em 9 corners"]
+        drc["DRC (KLayout + Magic)"]
+        lvs["LVS (Netgen)"]
+    end
+    fix --> sta
+    fix --> drc
+    fix --> lvs
+    sta --> gds["GDSII + netlist gate-level"]
+    drc --> gds
+    lvs --> gds
+    gds --> gls["Simulação gate-level<br/>funcional e com SDF por corner"]
 ```
+
+| Etapa | Ferramenta |
+|---|---|
+| Lint · regressão · mutação | Verilator · Icarus · mutação de RTL |
+| Síntese | Yosys |
+| Floorplan, posicionamento, CTS, roteamento | OpenROAD (OpenLane 2) |
+| STA · DRC · LVS | 9 corners · KLayout + Magic · Netgen |
 
 ---
 
@@ -225,21 +259,22 @@ A verificação foi construída em camadas, cada uma cobrindo um tipo diferente 
 
 ## 🧪 Desenvolvimento Experimental
 
-```text
-Especificação (guia oficial + Plano Mestre, 5 lacunas documentadas)
-   ↓
-RTL (14 módulos) + testes unitários
-   ↓
-Integração (FSM + datapath) + testes por instrução
-   ↓
-Firmware real (GCC RISC-V)
-   ↓
-Fluxo físico (OpenLane 2 · SKY130) — baseline 40 ns
-   ↓
-Verificação avançada (modelo de referência · randomizado · mutação · gate-level)
-   ↓
-Otimização física (30 ns) · correção de slew/cap · SDC de sign-off completo
+```mermaid
+flowchart TB
+    e1["Especificação"] --> e2["RTL (14 módulos)<br/>+ testes unitários"]
+    e2 --> e3["Integração FSM + datapath<br/>+ testes por instrução"]
+    e3 --> e4["Firmware real<br/>(GCC RISC-V)"]
+    e4 --> e5["Fluxo físico<br/>OpenLane 2 · SKY130 · 40 ns"]
+    e5 --> e6["Verificação avançada"]
+    e6 --> e7["Otimização física (30 ns)"]
 ```
+
+| Etapa | Detalhe |
+|---|---|
+| Especificação | guia oficial + Plano Mestre, 5 lacunas documentadas |
+| Fluxo físico | baseline de 40 ns |
+| Verificação avançada | modelo de referência · randomizado · mutação · gate-level |
+| Otimização física | 30 ns · correção de slew/cap · SDC de sign-off completo |
 
 **Achados reais durante o desenvolvimento (não plantados):**
 
@@ -368,7 +403,7 @@ ponto ótimo** desta microarquitetura ([ADR-019](docs/governance/DECISIONS.md)).
 
 <p align="center">
   <a href="https://yuri-fernando.github.io/championchip-rv32-sky130/">
-    <img src="docs/img/dashboard.png" width="760" alt="Dashboard do projeto: fases, verificação, ISA, firmware e implementação física">
+    <img src="docs/img/dashboard.png" width="100%" alt="Dashboard do projeto: fases, verificação, ISA, firmware e implementação física">
   </a>
   <br>
   <sub><b><a href="https://yuri-fernando.github.io/championchip-rv32-sky130/">▶ Abrir o dashboard interativo</a></b> (GitHub Pages, gerado a cada push)
@@ -384,7 +419,7 @@ corner, layout e a comparação completa entre as rodadas físicas. Gerado por
 
 <p align="center">
   <a href="docs/evidence/openlane/run_fase2/rv32_core_layout.png">
-    <img src="docs/evidence/openlane/run_fase2/rv32_core_layout.png" width="440" alt="Layout GDSII do rv32_core">
+    <img src="docs/evidence/openlane/run_fase2/rv32_core_layout.png" width="100%" alt="Layout GDSII do rv32_core">
   </a>
   <br><sub>GDSII da rodada <code>fase2</code> do <code>rv32_core</code> renderizado com o KLayout (808 × 818 µm, ~34,5 mil células sky130). Métricas, <code>config.json</code> e imagem em <a href="docs/evidence/openlane/run_fase2/"><code>run_fase2/</code></a>; GDSII (61 MB), netlist gate-level e SDFs ficam fora do git e são regenerados por <code>make openlane-fase2</code>.</sub>
 </p>
@@ -392,30 +427,30 @@ corner, layout e a comparação completa entre as rodadas físicas. Gerado por
 ### 🧊 Layout em 3D
 
 <p align="center">
-  <a href="docs/evidence/openlane/run_fase2/rv32_core_layout_3d.png"><img src="docs/evidence/openlane/run_fase2/rv32_core_layout_3d.png" width="380" alt="Vista 3D explodida das camadas do GDSII"></a>
-  <a href="docs/evidence/openlane/run_fase2/rv32_core_layout_3d_zoom.png"><img src="docs/evidence/openlane/run_fase2/rv32_core_layout_3d_zoom.png" width="420" alt="Região de 22 x 22 um do layout em 3D"></a>
+  <a href="docs/evidence/openlane/run_fase2/rv32_core_layout_3d.png"><img src="docs/evidence/openlane/run_fase2/rv32_core_layout_3d.png" width="49%" alt="Vista 3D explodida das camadas do GDSII"></a>
+  <a href="docs/evidence/openlane/run_fase2/rv32_core_layout_3d_zoom.png"><img src="docs/evidence/openlane/run_fase2/rv32_core_layout_3d_zoom.png" width="49%" alt="Região de 22 x 22 um do layout em 3D"></a>
   <br><sub>Esquerda: as camadas do chip inteiro empilhadas (difusão, poly, li1, met1–met5), dos 4,7 milhões de polígonos do GDSII. Direita: 22 × 22 µm no centro do die com os polígonos extrudados. Gerado por <code>tools/render_gds_3d.py</code>; as alturas são ilustrativas.</sub>
 </p>
 
 ### 🧮 Síntese
 
 <p align="center">
-  <a href="docs/evidence/synthesis/sintese_resumo.png"><img src="docs/evidence/synthesis/sintese_resumo.png" width="760" alt="Células por módulo na síntese e células SKY130 da netlist final"></a>
+  <a href="docs/evidence/synthesis/sintese_resumo.png"><img src="docs/evidence/synthesis/sintese_resumo.png" width="100%" alt="Células por módulo na síntese e células SKY130 da netlist final"></a>
   <br><sub>Yosys: 22.147 células genéricas, o multiplicador responde por 14.537. Netlist final: 25.535 células lógicas SKY130 e 1.278 flip-flops. Gerado por <code>tools/synth_stats.py</code> (<a href="docs/evidence/synthesis/yosys_stat.txt">saída do Yosys</a>).</sub>
 </p>
 
 ### 🧩 Plataforma ChipInventor
 
 <p align="center">
-  <a href="docs/evidence/chipinventor/firmware_oficial_advanced_simulation.png"><img src="docs/evidence/chipinventor/firmware_oficial_advanced_simulation.png" width="400" alt="Advanced Simulation no ChipInventor: firmware oficial PASS com x4 = 0"></a>
-  <a href="docs/evidence/chipinventor/diagrama_sistema.png"><img src="docs/evidence/chipinventor/diagrama_sistema.png" width="400" alt="Sistema montado no canvas do ChipInventor"></a>
+  <a href="docs/evidence/chipinventor/firmware_oficial_advanced_simulation.png"><img src="docs/evidence/chipinventor/firmware_oficial_advanced_simulation.png" width="49%" alt="Advanced Simulation no ChipInventor: firmware oficial PASS com x4 = 0"></a>
+  <a href="docs/evidence/chipinventor/diagrama_sistema.png"><img src="docs/evidence/chipinventor/diagrama_sistema.png" width="49%" alt="Sistema montado no canvas do ChipInventor"></a>
   <br><sub>Esquerda: firmware oficial na Advanced Simulation da plataforma, <code>PC final = 004003ec</code>, <code>x4 = 00000000</code>, PASS. Direita: núcleo, decodificador, IMEM e DMEM no canvas (caminhos de ida; o retorno de dados está no bloco <code>soc_top</code>). Os 14 blocos estão em <a href="docs/evidence/chipinventor/blocos/"><code>blocos/</code></a>.</sub>
 </p>
 
 ### 🗺️ Datapath
 
 <p align="center">
-  <a href="docs/architecture/datapath.svg"><img src="docs/architecture/datapath.svg" width="760" alt="Datapath do núcleo multicycle"></a>
+  <a href="docs/architecture/datapath.svg"><img src="docs/architecture/datapath.svg" width="100%" alt="Datapath do núcleo multicycle"></a>
 </p>
 
 ### 〰️ Firmware executando
@@ -450,17 +485,15 @@ No fim, confere os valores gravados na DMEM, escreve `x4 = 0` (`addi x4, x0, 0`)
 
 ## 🔭 Visão de Longo Prazo
 
-```text
-Núcleo multicycle verificado (Fase 2)
-   ↓
-47/47 com os parâmetros oficiais do CRC
-   ↓
-Integração com macro de memória, pinagem e firmware oficiais
-   ↓
-Tapeout do SoC completo em SKY130
-   ↓
-Evolução: pipeline de 5 estágios, interrupções/CSRs, periféricos (UART, GPIO, timer)
+```mermaid
+flowchart TB
+    v1["Núcleo multicycle verificado<br/>(Fase 2)"] --> v2["47/47 com os parâmetros<br/>oficiais do CRC"]
+    v2 --> v3["Integração: macro de memória,<br/>pinagem e firmware oficiais"]
+    v3 --> v4["Tapeout do SoC completo<br/>em SKY130"]
+    v4 --> v5["Evolução do núcleo"]
 ```
+
+**Evolução prevista:** pipeline de 5 estágios, interrupções/CSRs e periféricos (UART, GPIO, timer).
 
 ---
 
